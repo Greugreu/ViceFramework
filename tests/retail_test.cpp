@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "retail_fixture.hpp"
 #include "ownership.hpp"
+#include "plugin_paths.hpp"
 #include "session.hpp"
 using namespace mock;
 namespace {
@@ -94,6 +95,52 @@ void models() {
     Product d(mismatch, q);
     d.run();
     CHECK(d.phase() == Phase::failed && !mismatch.inserts() && !mismatch.stream.binds);
+}
+void independentModels() {
+    Workspace w;
+    const auto dir = w.path / "plugins/ViceFramework/packs/sample.dunes";
+    const auto models = assets(dir);
+    for (auto level : {"", "+hi", "+lo"})
+        write(models / (std::string("vf_sample_dunes_cape") + level + ".zdd"),
+              resource("vf_sample_dunes_cape"));
+    write(dir / "wardrobe.json",
+          pack(product("dune", mesh) + "," +
+               replace(product("cape", replace(mesh, "dune", "cape")), "Dune cape", "Storm cape")));
+    const auto p = readPack(dir);
+    const auto plugins = w.path / "plugins";
+    // Both garments use one stock template. Neither depends on a material donor,
+    // a resident kit or Modmee. Repeat with the first run's preload file.
+    for (int run = 0; run < 2; ++run) {
+        Sim s(plugins);
+        const auto* base = s.find(cut);
+        CHECK(base);
+        const auto* shape = s.find(base->parent);
+        CHECK(shape && shape->parts && shape->n == 2);
+        const auto* stock = reinterpret_cast<const Part*>(shape->parts);
+        const auto original = std::array{stock[0].drawable, stock[1].drawable};
+        Product first(s, p, 0, {}), second(s, p, 1, {});
+        first.listed();
+        second.listed();
+        s.verify(first.x);
+        s.verify(second.x);
+        CHECK(first.x.sku != second.x.sku && first.x.base == cut && second.x.base == cut);
+        CHECK(s.stream.adds == 6 && s.preloads() == (run ? 0u : 2u));
+        const auto* one = s.find(first.x.sku);
+        const auto* two = s.find(second.x.sku);
+        CHECK(one && two && one->parts && two->parts && one->n == 2 && two->n == 2);
+        const auto* a = reinterpret_cast<const Part*>(one->parts);
+        const auto* b = reinterpret_cast<const Part*>(two->parts);
+        for (size_t i = 0; i < original.size(); ++i) {
+            CHECK(a[i].drawable == s.models.ids().at("vf_sample_dunes_dune"));
+            CHECK(b[i].drawable == s.models.ids().at("vf_sample_dunes_cape"));
+            CHECK(a[i].drawable != b[i].drawable && stock[i].drawable == original[i]);
+            CHECK(a[i].drawable != original[i] && b[i].drawable != original[i]);
+        }
+        second.stop();
+        s.verify(first.x);
+        first.stop();
+        s.verifyOriginals();
+    }
 }
 void modmee() {
     Workspace w;
@@ -251,10 +298,81 @@ void schedule() {
     shadowed.run();
     CHECK(shadowed.phase() == Phase::failed && !collision.inserts());
 }
+void companions(const fs::path& path) {
+    Workspace w;
+    const auto plugins = w.path / "plugins";
+    const auto hot = plugins / ".vise-hot";
+    const auto suffix = L"." + std::to_wstring(GetCurrentProcessId()) + L".asi";
+    const auto loadCopy = [&](const fs::path& copy) {
+        fs::create_directories(copy.parent_path());
+        fs::copy_file(path, copy);
+        auto module = LoadLibraryW(copy.c_str());
+        CHECK(module);
+        return module;
+    };
+    const auto empty = [&]() {
+        const auto d = loadedCompanions(plugins);
+        CHECK(!d.waitForStock && !d.standaloneSwimwear && !d.modmee);
+    };
+    empty();
+    CHECK(dataPlugins(hot) == plugins && dataPlugins(plugins) == plugins);
+    CHECK(dataPlugins(w.path / "addons/.VISE-HOT") == w.path / "addons");
+    CHECK(dataPlugins(w.path / "backups/test/plugins") == w.path / "backups/test/plugins");
+    CHECK(dataPlugins(w.path / "packages/id/plugins") == plugins);
+    // Load only copies of our own inert test binary. Don't call their entry points.
+    HMODULE backup = loadCopy(hot / (L"modmee.old" + suffix));
+    HMODULE stale = loadCopy(hot / L"ShopStock.52.0.asi");
+    HMODULE outside = loadCopy(w.path / "elsewhere" / (L"SarongMaxi.1" + suffix));
+    fs::copy_file(path, hot / (L"SarongMaxi.1" + suffix));
+    empty();
+    HMODULE stock = loadCopy(hot / (L"SHOPSTOCK.12" + suffix));
+    HMODULE sarong = loadCopy(hot / (L"SarongMaxi.98" + suffix));
+    HMODULE library = loadCopy(plugins / "modmee.asi");
+    auto active = loadedCompanions(plugins);
+    CHECK(active.waitForStock && active.standaloneSwimwear && active.modmee);
+    CHECK(FreeLibrary(stock) && FreeLibrary(sarong) && FreeLibrary(library));
+    empty();
+    HMODULE watched = loadCopy(hot / (L"Modmee.35" + suffix));
+    active = loadedCompanions(plugins);
+    CHECK(active.modmee && !active.waitForStock && !active.standaloneSwimwear);
+    CHECK(FreeLibrary(watched) && FreeLibrary(outside) && FreeLibrary(stale) && FreeLibrary(backup));
+    empty();
+}
+void pluginLocation(const fs::path& path, const fs::path& relative) {
+    Workspace w;
+    const auto plugins = w.path / "plugins";
+    const auto image = w.path / relative;
+    fs::create_directories(image.parent_path());
+    fs::copy_file(path, image);
+    // An invalid pack exercises real discovery without entering any game service.
+    write(plugins / "ViceFramework/packs/sample.dunes/wardrobe.json", "{");
+    if (image.parent_path() != plugins)
+        write(image.parent_path() / "ViceFramework/packs/sample.decoy/wardrobe.json", "{");
+    Sim s(plugins);
+    s.validImage = true;
+    HMODULE handle = LoadLibraryW(image.c_str());
+    CHECK(handle);
+    auto init = std::bit_cast<vise_plugin_entry_fn>(GetProcAddress(handle, "vise_plugin_init"));
+    auto stop = std::bit_cast<vise_plugin_shutdown_fn>(GetProcAddress(handle, "vise_plugin_shutdown"));
+    vise_plugin_info_v1 info{};
+    CHECK(init && stop && init(&s.api, &info) == VISE_OK && s.turn);
+    s.turn(nullptr, 0);
+    stop(&s.api);
+    CHECK(!s.turn && FreeLibrary(handle));
+    CHECK(!s.inserts() && !s.preloads() && !s.unknown);
+    if (s.logs.find("skipped: sample.dunes") == s.logs.npos)
+        std::cerr << utf8(relative) << " " << s.logs << "\n";
+    CHECK(s.logs.find("skipped: sample.dunes") != s.logs.npos);
+    CHECK(s.logs.find("sample.decoy") == s.logs.npos);
+}
 void plugin(const fs::path& path) {
     Workspace w;
     Sim s(w.path / "plugins");
-    HMODULE handle = LoadLibraryW(path.c_str());
+    // Test an empty installation even if the build was unpacked beside real packs.
+    const auto copy = s.plugins / "ViceFramework.asi";
+    fs::create_directories(s.plugins);
+    fs::copy_file(path, copy);
+    HMODULE handle = LoadLibraryW(copy.c_str());
     CHECK(handle);
     auto init = std::bit_cast<vise_plugin_entry_fn>(GetProcAddress(handle, "vise_plugin_init"));
     auto stop = std::bit_cast<vise_plugin_shutdown_fn>(GetProcAddress(handle, "vise_plugin_shutdown"));
@@ -269,6 +387,7 @@ void plugin(const fs::path& path) {
     bad.abi_minor = 0;
     CHECK(init(&bad, &info) == VISE_ERR_ABI_MISMATCH);
     CHECK(init(&s.api, &info) == VISE_OK);
+    CHECK(info.version.data && std::string_view(info.version.data, info.version.len) == vf::version);
     CHECK(init(&s.api, &info) == VISE_ERR_ALREADY_REGISTERED && s.turn);
     s.turn(nullptr, 0);
     CHECK(s.inserts() == 0 && !s.preloads() && !s.unknown);
@@ -283,6 +402,11 @@ void plugin(const fs::path& path) {
     stop(&s.api);
     CHECK(!s.turn);
     CHECK(FreeLibrary(handle));
+    companions(path);
+    pluginLocation(path, "plugins/ViceFramework.asi");
+    pluginLocation(path, fs::path("plugins/.vise-hot") /
+                             (L"ViceFramework.37." + std::to_wstring(GetCurrentProcessId()) + L".asi"));
+    pluginLocation(path, "packages/viceframework/plugins/ViceFramework.asi");
 }
 } // namespace
 int wmain(int argc, wchar_t** argv) {
@@ -290,6 +414,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(argc == 1 || argc == 2);
         pairs();
         models();
+        independentModels();
         modmee();
         faults();
         schedule();

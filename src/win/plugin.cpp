@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "session.hpp"
 #include "ownership.hpp"
+#include "plugin_paths.hpp"
 namespace {
 using namespace vf;
 using namespace vf::win;
@@ -17,7 +18,7 @@ fs::path pluginsDir() {
     DWORD n = GetModuleFileNameW(module, path.data(), DWORD(path.size()));
     need(n && n < path.size(), "invalid plugin path");
     path.resize(n);
-    return fs::path(path).parent_path();
+    return dataPlugins(fs::path(path).parent_path());
 }
 // VISE's shutdown callback owns the session lifetime. No game calls in DllMain.
 Session* active = nullptr;
@@ -34,9 +35,7 @@ void VISE_CALL onTick(void*, double) {
         }
         if (!active) {
             const auto dir = pluginsDir();
-            const Dependencies deps{GetModuleHandleW(L"ShopStock.asi") != nullptr,
-                                    GetModuleHandleW(L"SarongMaxi.asi") != nullptr,
-                                    GetModuleHandleW(L"modmee.asi") != nullptr};
+            const auto deps = loadedCompanions(dir);
             active = new Session(bridge, dir, readPacks(bridge, dir), deps);
         }
         active->tick(now);
@@ -53,7 +52,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     if (!info || !service(api) || !api->invoke_native) return VISE_ERR_ABI_MISMATCH;
     if (bridge.api || !owner.claim()) return VISE_ERR_ALREADY_REGISTERED;
     *info = {sizeof *info,          VISE_ABI_MAJOR, VISE_ABI_MINOR,
-             view("ViceFramework"), view("0.1.0"),  view("ViceFramework")};
+             view("ViceFramework"), view(version),  view("ViceFramework")};
     bridge.api = api;
     auto r = api->register_tick(api->ctx, onTick, nullptr, &bridge.tick);
     if (r != VISE_OK) {

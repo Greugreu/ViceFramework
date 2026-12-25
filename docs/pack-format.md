@@ -2,6 +2,34 @@
 
 Start with [Pack Studio](../studio/index.html) on your computer. It runs from disk in a modern browser. Use **Open JSON** to edit a manifest and **Export JSON** to download `wardrobe.json`. The editor keeps changes in the open tab until you export. The file list and preview describe the pack, including its product label. The game renders the model.
 
+## Your first original garment
+
+Start with a mesh you made from scratch. The [Flight Jacket example](../examples/example.original/wardrobe.json) adds one product for Jason under Nola → Jackets. It works with either adapter and needs no Modmee library or material donor. The example contains a manifest. Supply your own rigged models before packing it.
+
+1. Copy `examples/example.original` to a work folder and open its `wardrobe.json` in Pack Studio. Set your own namespace, author and item key before distributing a pack. The walkthrough below keeps the example names so you can check your export.
+2. Select **Original model** and choose a template for the same actor and clothing layer. The template defines the fitting states, catalog behavior and default surface data. Model the silhouette yourself, rig it to the correct skeleton and check that its UVs and shaders work with the selected surface. The finish field labels the item. It does not paint the mesh.
+3. Use the model key `flight`. Export three [loose B1 ZDDs](#original-model) with the internal base name `vf_example_original_flight`. Use `all` only if this cut fits every state. Otherwise export a separate set for each required fit.
+
+```text
+example.original/
+├── wardrobe.json
+└── models/
+    ├── vf_example_original_flight.zdd
+    ├── vf_example_original_flight+hi.zdd
+    └── vf_example_original_flight+lo.zdd
+```
+
+From the folder containing `example.original`, run the following commands with the Creator Kit.
+
+```powershell
+.\ViceFramework.exe inspect .\example.original
+.\ViceFramework.exe pack .\example.original .\flight-jacket.zip
+```
+
+The example's product ID is `35F24BF1`. The ZIP should contain exactly the four files above under `plugins/ViceFramework/packs/example.original/`. Source files such as `.blend`, FBX and GLB need a separate game exporter. Follow the [live checklist](testing.md#live-acceptance-checklist) before sharing a garment.
+
+For another shape, choose **Add item** with a new item key and model key. The two shapes can use the same template. For an extra finish of one shape, reuse its model key as shown below.
+
 ## One model, two finishes
 
 Decide on a permanent namespace and item keys before sharing the pack. In this example, both products reference `wrap`, so they use the same three files. The second item has its own price, material donor and product ID.
@@ -80,7 +108,7 @@ Pack Studio includes 28 [starting presets](../studio/racks.js). Selecting a pres
 
 ### Original model
 
-[Model example](../examples/example.tailor/wardrobe.json) · both adapters
+[Single garment](../examples/example.original/wardrobe.json) · [Multiple fits and finishes](../examples/example.tailor/wardrobe.json) · both adapters
 
 Use `{"type":"model","fits":{"all":"wrap"}}` only when a single model works in every state of the template. When the game requires different fits, provide every state exactly once. For example, a template with three states could use
 
@@ -122,13 +150,13 @@ The validator checks file structure, lengths and names. It cannot certify riggin
 
 [Library example](../examples/example.imports/wardrobe.json) · VISE adapter with Modmee
 
-1. Import and save the garment in [Modmee Garment Studio](https://github.com/Modmee/modmee-character-editor/blob/v0.42.8/GARMENT-STUDIO.md).
+1. Import and save the garment in [Modmee Garment Studio](https://github.com/Modmee/modmee-character-editor/blob/v0.43.0/GARMENT-STUDIO.md).
 2. Keep Modmee's independent `game_wardrobe` grant disabled for this integration. The adapter checks `plugins/modmee.ini` without changing it.
 3. Run `ViceFramework.exe modmee .\plugins`. Choose the saved entry ID, matching actor and exact `plain` or `picture` appearance.
 4. Use a source such as `{"type":"modmee","entry":"harbor-cafef00d","appearance":"picture"}`. Run `ViceFramework.exe inspect .\example.imports .\plugins` to check the local library. Without the last argument the CLI reports the dependency as unchecked.
 5. The selected kit must be resident in Modmee during registration. A saved entry on disk alone is insufficient. A missing picture variant never falls back to plain.
 
-The integration targets the 0.42.8 library layout. It checks the entry, actor, kit identity, model declarations, file metadata and digest format. Modmee remains responsible for validating the complete imported content. Library files stay with their owner. A pack that references a Modmee entry requires that exact entry on the player's machine.
+The [0.42.8](https://github.com/Modmee/modmee-character-editor/blob/v0.42.8/source/src/garment_studio/gs_library.hpp) and [0.43.0](https://github.com/Modmee/modmee-character-editor/blob/v0.43.0/source/src/garment_studio/gs_library.hpp) library definitions match. VF checks the entry, actor, kit identity, model declarations, file metadata and digest format. Modmee remains responsible for validating the complete imported content. Library files stay with their owner. A pack that references a Modmee entry requires that exact entry on the player's machine.
 
 ## Sharing your work
 
