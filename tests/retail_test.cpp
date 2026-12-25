@@ -251,10 +251,41 @@ void schedule() {
     shadowed.run();
     CHECK(shadowed.phase() == Phase::failed && !collision.inserts());
 }
+void pluginLocation(const fs::path& path, const fs::path& relative) {
+    Workspace w;
+    const auto plugins = w.path / "plugins";
+    const auto image = w.path / relative;
+    fs::create_directories(image.parent_path());
+    fs::copy_file(path, image);
+    // An invalid pack exercises real discovery without entering any game service.
+    write(plugins / "ViceFramework/packs/sample.dunes/wardrobe.json", "{");
+    if (image.parent_path() != plugins)
+        write(image.parent_path() / "ViceFramework/packs/sample.decoy/wardrobe.json", "{");
+    Sim s(plugins);
+    s.validImage = true;
+    HMODULE handle = LoadLibraryW(image.c_str());
+    CHECK(handle);
+    auto init = std::bit_cast<vise_plugin_entry_fn>(GetProcAddress(handle, "vise_plugin_init"));
+    auto stop = std::bit_cast<vise_plugin_shutdown_fn>(GetProcAddress(handle, "vise_plugin_shutdown"));
+    vise_plugin_info_v1 info{};
+    CHECK(init && stop && init(&s.api, &info) == VISE_OK && s.turn);
+    s.turn(nullptr, 0);
+    stop(&s.api);
+    CHECK(!s.turn && FreeLibrary(handle));
+    CHECK(!s.inserts() && !s.preloads() && !s.unknown);
+    if (s.logs.find("skipped: sample.dunes") == s.logs.npos)
+        std::cerr << utf8(relative) << " " << s.logs << "\n";
+    CHECK(s.logs.find("skipped: sample.dunes") != s.logs.npos);
+    CHECK(s.logs.find("sample.decoy") == s.logs.npos);
+}
 void plugin(const fs::path& path) {
     Workspace w;
     Sim s(w.path / "plugins");
-    HMODULE handle = LoadLibraryW(path.c_str());
+    // Test an empty installation even if the build was unpacked beside real packs.
+    const auto copy = s.plugins / "ViceFramework.asi";
+    fs::create_directories(s.plugins);
+    fs::copy_file(path, copy);
+    HMODULE handle = LoadLibraryW(copy.c_str());
     CHECK(handle);
     auto init = std::bit_cast<vise_plugin_entry_fn>(GetProcAddress(handle, "vise_plugin_init"));
     auto stop = std::bit_cast<vise_plugin_shutdown_fn>(GetProcAddress(handle, "vise_plugin_shutdown"));
@@ -283,6 +314,10 @@ void plugin(const fs::path& path) {
     stop(&s.api);
     CHECK(!s.turn);
     CHECK(FreeLibrary(handle));
+    pluginLocation(path, "plugins/ViceFramework.asi");
+    pluginLocation(path, fs::path("plugins/.vise-hot") /
+                             (L"ViceFramework.37." + std::to_wstring(GetCurrentProcessId()) + L".asi"));
+    pluginLocation(path, "packages/viceframework/plugins/ViceFramework.asi");
 }
 } // namespace
 int wmain(int argc, wchar_t** argv) {
