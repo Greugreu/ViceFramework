@@ -30,6 +30,7 @@ src/win/native.cpp
 src/win/native_api.hpp
 src/win/ownership.hpp
 src/win/plugin.cpp
+src/win/plugin_paths.hpp
 src/win/preload.hpp
 src/win/preload_policy.hpp
 src/win/routing.hpp

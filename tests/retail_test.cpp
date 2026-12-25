@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "retail_fixture.hpp"
 #include "ownership.hpp"
+#include "plugin_paths.hpp"
 #include "session.hpp"
 using namespace mock;
 namespace {
@@ -251,6 +252,46 @@ void schedule() {
     shadowed.run();
     CHECK(shadowed.phase() == Phase::failed && !collision.inserts());
 }
+void companions(const fs::path& path) {
+    Workspace w;
+    const auto plugins = w.path / "plugins";
+    const auto hot = plugins / ".vise-hot";
+    const auto suffix = L"." + std::to_wstring(GetCurrentProcessId()) + L".asi";
+    const auto loadCopy = [&](const fs::path& copy) {
+        fs::create_directories(copy.parent_path());
+        fs::copy_file(path, copy);
+        auto module = LoadLibraryW(copy.c_str());
+        CHECK(module);
+        return module;
+    };
+    const auto empty = [&]() {
+        const auto d = loadedCompanions(plugins);
+        CHECK(!d.waitForStock && !d.standaloneSwimwear && !d.modmee);
+    };
+    empty();
+    CHECK(dataPlugins(hot) == plugins && dataPlugins(plugins) == plugins);
+    CHECK(dataPlugins(w.path / "addons/.VISE-HOT") == w.path / "addons");
+    CHECK(dataPlugins(w.path / "backups/test/plugins") == w.path / "backups/test/plugins");
+    CHECK(dataPlugins(w.path / "packages/id/plugins") == plugins);
+    // Load only copies of our own inert test binary. Don't call their entry points.
+    HMODULE backup = loadCopy(hot / (L"modmee.old" + suffix));
+    HMODULE stale = loadCopy(hot / L"ShopStock.52.0.asi");
+    HMODULE outside = loadCopy(w.path / "elsewhere" / (L"SarongMaxi.1" + suffix));
+    fs::copy_file(path, hot / (L"SarongMaxi.1" + suffix));
+    empty();
+    HMODULE stock = loadCopy(hot / (L"SHOPSTOCK.12" + suffix));
+    HMODULE sarong = loadCopy(hot / (L"SarongMaxi.98" + suffix));
+    HMODULE library = loadCopy(plugins / "modmee.asi");
+    auto active = loadedCompanions(plugins);
+    CHECK(active.waitForStock && active.standaloneSwimwear && active.modmee);
+    CHECK(FreeLibrary(stock) && FreeLibrary(sarong) && FreeLibrary(library));
+    empty();
+    HMODULE watched = loadCopy(hot / (L"Modmee.35" + suffix));
+    active = loadedCompanions(plugins);
+    CHECK(active.modmee && !active.waitForStock && !active.standaloneSwimwear);
+    CHECK(FreeLibrary(watched) && FreeLibrary(outside) && FreeLibrary(stale) && FreeLibrary(backup));
+    empty();
+}
 void pluginLocation(const fs::path& path, const fs::path& relative) {
     Workspace w;
     const auto plugins = w.path / "plugins";
@@ -314,6 +355,7 @@ void plugin(const fs::path& path) {
     stop(&s.api);
     CHECK(!s.turn);
     CHECK(FreeLibrary(handle));
+    companions(path);
     pluginLocation(path, "plugins/ViceFramework.asi");
     pluginLocation(path, fs::path("plugins/.vise-hot") /
                              (L"ViceFramework.37." + std::to_wstring(GetCurrentProcessId()) + L".asi"));
