@@ -12,7 +12,7 @@ The preview uses synthetic fixtures. Tests exercise the compiled Windows entry p
 | `studio` | All 28 shop presets, example imports, validation, variants and agreement with CLI product IDs |
 | `retail` | Synthetic catalog rows, private labels, actor and layer checks, prices, shared model variants, stock integrity, rollback, cold registration and late-arriving kits |
 | `standalone` | DLL startup and refusal paths, adapter ownership, text labels, private service dispatch, preload filtering and adapter switching against a simulated host |
-| `distribution` | Separate Windows packages, actual import/export tables, license files and byte-stable reruns |
+| `distribution` | Separate Windows packages, actual import/export tables, MPL and MIT notices, matching source archives and byte-stable reruns |
 
 The tests create scratch files under the system temporary directory. The simulated model headers are intentionally incomplete and must never be installed. The fixture store uses private data pages. No game code is called from it.
 
@@ -39,6 +39,12 @@ ctest --test-dir build/portable --output-on-failure
 ```
 
 Python 3.9+ enables `pack` and, on MSVC x64, `distribution`. Node 18+ enables `studio`. Both tools are optional for compiling. Install both before configuring to exercise all seven suites in the combined Windows build. Use `ctest --test-dir build -C Release -N` to see which suites were enabled. The DLL-only configuration skips loading the ASI, and the ASI-only configuration has no native service dependency.
+
+## Check a distribution
+
+Extract `ViceFramework-source.zip` into an empty folder outside the game. It sits next to `LICENSE` and `NOTICES.md` at the Creator Kit root or in `plugins/ViceFramework/` in each adapter. Rebuild and run the suites above using that extracted source.
+
+When adding a source file to this project, mark original code with `SPDX-License-Identifier: MPL-2.0` in the appropriate comment syntax and add the path to `tools/source-files.txt`. This list controls what goes into the source archive. Keep third-party notices intact. Build from the same clean source tree that you package.
 
 ## Verify the editor
 

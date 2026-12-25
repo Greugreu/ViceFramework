@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 # Optional static services for the native loader. Never run the upstream
 # build, install its application or fetch dependencies at game startup.
 set(VF_VISE_ARCHIVE "" CACHE FILEPATH "Optional local copy of the pinned MIT source ZIP")

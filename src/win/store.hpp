@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #pragma once
 // Local VISE script-thread helpers. This file only reads our current process.
 #define WIN32_LEAN_AND_MEAN

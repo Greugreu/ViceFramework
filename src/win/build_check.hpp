@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #pragma once
 // Build 1.0.2.1 fingerprints. Stop if any catalog operation has changed.
 namespace vf::win {

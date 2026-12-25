@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #pragma once
 #include "vise_host.hpp"
 #include <vise/native_registry.hpp>

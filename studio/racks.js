@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // Actor, store, menu, supplier, rack and stock clothing ID.
 // Sampled catalog references only. The runtime verifies placement before a sale.
 globalThis.ViceRacks = [

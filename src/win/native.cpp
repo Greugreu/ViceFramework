@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "session.hpp"
 #include "ownership.hpp"
 #include "native_api.hpp"

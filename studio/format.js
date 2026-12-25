@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // No network, runtime SDK or filesystem access. Node also runs these checks in tests.
 globalThis.VicePack = (() => {
   'use strict';

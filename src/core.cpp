@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "viceframework.hpp"
 namespace vf {
 FitMap resolveFits(const Item& x, const std::vector<Id>& required,

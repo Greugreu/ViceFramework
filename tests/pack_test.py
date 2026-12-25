@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Black-box checks using only the Python standard library and the built CLI."""
 import hashlib
 import json
@@ -36,7 +37,32 @@ def fixture(stem):
     return struct.pack("<4sIIII", b"RSC8", 0x1FB1, 0x8B, 0x11, key) + bytes(140)
 
 
+def check_licensing():
+    # Keep the official Mozilla text intact, including its standard exhibits.
+    # https://www.mozilla.org/media/MPL/2.0/index.815ca599c9df.txt
+    expected = "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+    assert hashlib.sha256((ROOT / "LICENSE").read_bytes()).hexdigest() == expected
+    names = (ROOT / "tools/source-files.txt").read_text(encoding="utf-8").splitlines()
+    assert names == sorted(set(names))
+    for name in ("LICENSE", "NOTICES.md", "CMakeLists.txt", "tools/source-files.txt",
+                 "vendor/vise/LICENSE", "vendor/yyjson/LICENSE", "vendor/versions.json"):
+        assert name in names
+    for name in names:
+        assert (ROOT / name).is_file()
+    code = [ROOT / "CMakeLists.txt"]
+    for folder in ("include", "src", "tests", "tools", "cmake", "studio"):
+        for path in (ROOT / folder).rglob("*"):
+            if path.suffix in {".hpp", ".cpp", ".py", ".cmake", ".js", ".css", ".html"}:
+                code.append(path)
+    for path in code:
+        assert path.relative_to(ROOT).as_posix() in names, path.name
+        assert b"SPDX-License-Identifier: MPL-2.0" in path.read_bytes()[:150], path.name
+    for name in ("README.md", "NOTICES.md"):
+        assert "MPL-2.0" in (ROOT / name).read_text(encoding="utf-8")
+
+
 def main():
+    check_licensing()
     vendor = ROOT / "vendor"
     pins = json.loads((vendor / "versions.json").read_text(encoding="utf-8"))
     for rel, expected in pins["sha256"].items():
@@ -80,7 +106,7 @@ def main():
         (models / filename).write_bytes(fixture("different_stem"))
         run("pack", pack, base / "bad.zip", expected=1)
         assert not (base / "bad.zip").exists()
-    print("Dependency pins, sample manifests, file identities and deterministic ZIPs passed.")
+    print("MPL coverage, dependency pins, sample manifests, file identities and deterministic ZIPs passed.")
 
 
 if __name__ == "__main__":

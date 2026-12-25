@@ -1,5 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
 """Verify the ZIP layout and the actual Windows PE import/export tables."""
 import hashlib
+import io
 from pathlib import Path
 import struct
 import subprocess
@@ -67,6 +69,8 @@ def main():
         assert outputs[0] == outputs[1]
         records = outputs[0]["SHA256SUMS.txt"].decode().splitlines()
         assert len(records) == 1 + sum((build / ("ViceFramework." + ext)).exists() for ext in ["dll", "asi"])
+        source_hashes = set()
+        source_names = (ROOT / "tools/source-files.txt").read_text(encoding="utf-8").splitlines()
         for record in records:
             checksum, archive = record.split("  ")
             assert checksum == hashlib.sha256(outputs[0][archive]).hexdigest()
@@ -93,11 +97,27 @@ def main():
                         assert exports == {"vise_plugin_init", "vise_plugin_shutdown"}
                     assert "plugins/ViceFramework/packs/" in files
                     assert not any(n.endswith("wardrobe.json") for n in files)
+                prefix = "" if "CreatorKit" in archive else "plugins/ViceFramework/"
+                instructions = "README.txt" if prefix else "START HERE.txt"
+                note = package.read(prefix + instructions)
+                assert b"MPL 2.0" in note and b"ViceFramework-source.zip" in note
+                for path in ("LICENSE", "NOTICES.md"):
+                    assert package.read(prefix + path) == (ROOT / path).read_bytes()
+                source = package.read(prefix + "ViceFramework-source.zip")
+                source_hashes.add(hashlib.sha256(source).digest())
+                with zipfile.ZipFile(io.BytesIO(source)) as inner:
+                    assert not inner.testzip()
+                    assert inner.namelist() == source_names
+                    for name in inner.namelist():
+                        assert not name.startswith((".git/", "build/", "out/", "dist/"))
+                        assert not name.endswith((".dll", ".exe", ".asi", ".zdd", ".log", ".pdb", ".rpf", ".zip"))
+                        assert inner.read(name) == (ROOT / name).read_bytes(), name
                 for vendor in ("yyjson", "vise"):
                     suffix = "vendor/" + vendor + "/LICENSE"
                     names = [name for name in files if name.endswith(suffix)]
                     assert len(names) == 1 and package.read(names[0]) == (ROOT / suffix).read_bytes()
-    print("ZIP contents, stable checksums, license files and Windows adapter interfaces passed.")
+        assert len(source_hashes) == 1
+    print("ZIP checksums, matching MPL source, dependency licenses and Windows interfaces passed.")
 
 
 if __name__ == "__main__":

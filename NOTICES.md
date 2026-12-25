@@ -1,8 +1,24 @@
-# Third-party notices
+# License and dependency notices
 
-Greugreu has not selected a license for the original ViceFramework code. The following licenses apply to the respective third-party components. The same notices and license texts accompany the packaged binaries.
+## ViceFramework
 
-## VISE
+[Mozilla Public License 2.0](LICENSE) · SPDX identifier `MPL-2.0`
+
+The MPL covers the original ViceFramework files, including the framework, adapters, Pack Studio, build scripts, tests, documentation, schema and example manifests. The following notice also applies to original files that cannot contain a comment.
+
+> This Source Code Form is subject to the terms of the Mozilla Public
+> License, v. 2.0. If a copy of the MPL was not distributed with this
+> file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+The packaged binaries include a copy of the corresponding project source in `ViceFramework-source.zip` beside this file. Extract it into an empty development folder and follow its `README.md` to build. The standalone build additionally uses the pinned MIT-licensed VISE sources described below.
+
+Authors retain their rights in independently created clothing packs. Distributing an original garment through ViceFramework does not change its license. If you bundle a copy of the framework, the framework’s license applies to that copy.
+
+## Third-party components
+
+The bundled VISE and yyjson files retain the licenses listed below. The original notices and license texts accompany each package.
+
+### VISE
 
 Copyright (c) 2026 letilav0 · [MIT license](vendor/vise/LICENSE)
 
@@ -12,7 +28,7 @@ Copyright (c) 2026 letilav0 · [MIT license](vendor/vise/LICENSE)
 - `vendor/vise/addon.hpp` adapts the add-only portions of the VFS streaming helpers. `vendor/vise/native_text.hpp` adapts the text table and lookup portions of `core/src/game_ui.cpp`. The standalone adapter uses the matching script-tick and text profile declarations.
 - The standalone build extracts selected sources into its build directory under `native-deps`. It links the item, store, registry, callback and fault-guard services privately. [Standalone.cmake](https://github.com/Greugreu/ViceFramework/blob/main/cmake/Standalone.cmake) adjusts the mapping path and limits early restoration to the installed products. The VISE plugin calls the installed host directly.
 
-## yyjson
+### yyjson
 
 [yyjson 0.13.0](https://github.com/ibireme/yyjson/tree/6447536015f3d600f3d65323b10976103b337ca7) · [MIT license](vendor/yyjson/LICENSE)
 

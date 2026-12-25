@@ -1,6 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
 """Assemble self-contained Windows ZIPs from a tested build. No network or game access."""
 import argparse
 import hashlib
+import io
 from pathlib import Path
 import re
 import struct
@@ -16,6 +18,8 @@ EDITOR = ("index.html", "style.css", "app.js", "format.js", "racks.js")
 SAMPLES = ("example.finishes", "example.imports", "example.resident", "example.tailor")
 GUIDES = ("pack-format.md", "compatibility.md", "testing.md", "assets/studio.png", "assets/kofi.svg")
 PLUGINS = "plugins/ViceFramework/"
+SOURCE_NAME = "ViceFramework-source.zip"
+SOURCE_LIST = "tools/source-files.txt"
 
 
 def checked_file(path):
@@ -40,15 +44,32 @@ def binary(path, exports=()):
     return data
 
 
-def notices(root=""):
-    return {
-        root + name: checked_file(ROOT / name)
-        for name in ("NOTICES.md", "vendor/vise/LICENSE", "vendor/yyjson/LICENSE", "vendor/versions.json")
-    }
+def project_source():
+    """Only distribute files selected for this project, even in a local working tree."""
+    names = checked_file(ROOT / SOURCE_LIST).decode("utf-8").splitlines()
+    if names != sorted(set(names)) or SOURCE_LIST not in names or "LICENSE" not in names:
+        raise ValueError(f"Check the source manifest in {SOURCE_LIST}")
+    files = {}
+    for name in names:
+        parts = name.split("/")
+        if not re.fullmatch(r"[a-zA-Z0-9._/-]+", name) or any(p in {"", ".", "..", ".git"} for p in parts):
+            raise ValueError("Invalid source archive path")
+        path = ROOT / name
+        if path.resolve(strict=True) != path:
+            raise ValueError(f"Redirected source file: {name}")
+        files[name] = checked_file(path)
+    return files
 
 
-def creator(build):
-    files = notices()
+def notices(files, source, root=""):
+    for name in ("LICENSE", "NOTICES.md", "vendor/vise/LICENSE", "vendor/yyjson/LICENSE", "vendor/versions.json"):
+        files[root + name] = checked_file(ROOT / name)
+    files[root + SOURCE_NAME] = source
+
+
+def creator(build, source):
+    files = {}
+    notices(files, source)
     for name in ["README.md", "schema/wardrobe.v1.schema.json"]:
         files[name] = checked_file(ROOT / name)
     for folder, entries in [("studio", EDITOR), ("docs", GUIDES)]:
@@ -60,6 +81,8 @@ def creator(build):
     files["ViceFramework.exe"] = binary(build / "ViceFramework.exe")
     files["START HERE.txt"] = (
         "ViceFramework " + VERSION + " | Creator Kit\r\n\r\n"
+        "ViceFramework is licensed under MPL 2.0. See LICENSE and NOTICES.md.\r\n"
+        f"The corresponding project source is in {SOURCE_NAME} beside this file.\r\n\r\n"
         "Open studio/index.html in your browser. The editor works offline.\r\n"
         "See docs/pack-format.md for the model requirements and naming rules.\r\n"
         "Run ViceFramework.exe --help in a terminal for the validator and ZIP exporter.\r\n"
@@ -69,14 +92,15 @@ def creator(build):
     return files
 
 
-def runtime(build, name):
+def runtime(build, name, source):
     native = name == "Standalone"
     filename, folder, exports = (
         ("ViceFramework.dll", "mods/", ("bbc_mod_init",))
         if native
         else ("ViceFramework.asi", "plugins/", ("vise_plugin_init", "vise_plugin_shutdown"))
     )
-    files = notices(PLUGINS)
+    files = {}
+    notices(files, source, PLUGINS)
     files[folder + filename] = binary(build / filename, exports)
     files[PLUGINS + "packs/"] = b""
     note = (
@@ -89,6 +113,9 @@ def runtime(build, name):
     files[PLUGINS + "README.txt"] = (
         f"ViceFramework {VERSION} | {name} preview | Windows x64, game 1.0.2.1\r\n\r\n"
         f"{note}\r\n\r\n"
+        "ViceFramework is licensed under MPL 2.0. See LICENSE and NOTICES.md.\r\n"
+        f"The corresponding project source is in {SOURCE_NAME} beside this file.\r\n"
+        "Extract the source outside the game folder to read the build guide.\r\n\r\n"
         "Use only one adapter. Extract the ZIP at the VODKA root with the game closed.\r\n"
         "Pack layout: plugins/ViceFramework/packs/creator.collection/wardrobe.json\r\n"
         "No packs are installed by this ZIP. Use trusted, game-ready packs only.\r\n"
@@ -101,19 +128,29 @@ def runtime(build, name):
     return files
 
 
-def archive(path, files):
-    with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED) as output:
+def zip_bytes(files):
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as output:
         for name in sorted(files):
             entry = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
             entry.create_system = 0
             entry.external_attr = 0x10 if name.endswith("/") else 0x20
             output.writestr(entry, files[name], compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-    with zipfile.ZipFile(path) as check:
+    with zipfile.ZipFile(stream) as check:
         if check.testzip() or check.namelist() != sorted(files) or any(
             check.read(n) != data for n, data in files.items()
         ):
-            raise ValueError(f"Archive verification failed: {path.name}")
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+            raise ValueError("Archive verification failed")
+    return stream.getvalue()
+
+
+def archive(path, files):
+    data = zip_bytes(files)
+    with path.open("xb") as output:
+        output.write(data)
+    if path.read_bytes() != data:
+        raise ValueError(f"Archive write failed: {path.name}")
+    return hashlib.sha256(data).hexdigest()
 
 
 def main():
@@ -124,10 +161,11 @@ def main():
     output = args.output.resolve()
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         parser.error("Choose a new or empty output folder. Existing packages are never overwritten.")
-    bundles = {"CreatorKit": creator(args.build)}
+    source = zip_bytes(project_source())
+    bundles = {"CreatorKit": creator(args.build, source)}
     for name, ext in (("Standalone", "dll"), ("VISE", "asi")):
         if (args.build / ("ViceFramework." + ext)).exists():
-            bundles[name] = runtime(args.build, name)
+            bundles[name] = runtime(args.build, name, source)
     output.mkdir(parents=True, exist_ok=True)
     records = []
     for key, files in sorted(bundles.items()):

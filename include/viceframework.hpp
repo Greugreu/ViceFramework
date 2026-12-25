@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #pragma once
 // ViceFramework 0.1.0, host-independent authoring and registration API.
 // A host owns the runtime handles. A pack never supplies pointers or executable code.

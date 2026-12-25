@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include "retail_fixture.hpp"
 #include "ownership.hpp"
 #include "native_api.hpp"

@@ -6,7 +6,7 @@
 
 ViceFramework reads clothing packs for Lucia and Jason. An artist supplies a game-ready model and a small JSON file. The framework assigns a stable product ID, checks the fit and store references, and requests a separate shop listing, price and wardrobe entry.
 
-**0.1.0 technical preview** · Windows x64 · game build `1.0.2.1` · single-player
+**0.1.0 technical preview** · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
 
 The adapters and registration logic have been tested with synthetic fixtures. A live purchase, actual garment rendering and save restoration still need an in-game test with an artist's export. Back up your save before trying the preview.
 
@@ -73,12 +73,16 @@ ctest --test-dir build -C Release --output-on-failure
 python tools/package.py build/Release dist
 ```
 
-Choose a new or empty destination for packaging. The script creates the Creator Kit and a ZIP for each compiled adapter, plus `SHA256SUMS.txt`. Nothing is installed automatically.
+Choose a new or empty destination for packaging. The script creates the Creator Kit and a ZIP for each compiled adapter, plus `SHA256SUMS.txt`. Each ZIP includes `LICENSE`, `NOTICES.md` and `ViceFramework-source.zip`. Find these files at the root of the Creator Kit or under `plugins/ViceFramework/` in either adapter. Extract the source archive outside the game directory to review or rebuild the framework. Nothing is installed automatically.
 
 For a single adapter, leave the other option off in a fresh build directory. The VISE adapter uses headers included in the repository. The standalone build fetches a [pinned VISE source ZIP](https://codeload.github.com/letilav0/VISE/zip/331c34c436040ece900668ce9da5e3d89cd6210f) at configure time and checks its SHA-256 against [the dependency lock](vendor/versions.json). For an offline build, pass `-DVF_VISE_ARCHIVE=path/to/VISE.zip` with that exact archive. Neither adapter downloads code at runtime.
 
 For the portable C++20 library and validator, build with both adapter options off. See [testing](docs/testing.md) for standalone-only, VISE-only and portable builds.
 
-## Project status and credits
+## License
 
-The original ViceFramework code has no project license selected yet. [Third-party notices](NOTICES.md) cover the included and compiled dependencies. ViceFramework is an independent project. No game files, commercial meshes, user saves or Modmee library entries are included.
+ViceFramework is licensed under the [Mozilla Public License 2.0](LICENSE) (MPL-2.0). If you distribute a modified build, provide recipients with the source of the MPL-covered files, including your changes, and tell them where to find it. See [Mozilla’s FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/) for examples.
+
+**Clothing creators choose the terms for their own original packs.** Using Pack Studio or loading a pack with ViceFramework does not impose the MPL on independent models, textures or manifests.
+
+VISE and yyjson retain their MIT licenses. See [license and dependency notices](NOTICES.md). ViceFramework is an independent project. No game files, commercial meshes, user saves or Modmee library entries are included.

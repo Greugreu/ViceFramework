@@ -70,7 +70,7 @@ To check collisions across a collection, put each namespace directory directly u
 | `shop.anchor` | Stock item with exactly one position on that rack and one in the matching home wardrobe. Its clothing layer must match the template. |
 | `source` | Pick one of the four source types below. Unknown keys are rejected. |
 
-A token begins with `a–z` and can contain lowercase letters, digits and underscores, up to 24 characters. Avoid Windows device names. Catalog IDs use eight hex digits without `0x`. Zero and `FFFFFFFF` are reserved. Keep the JSON in UTF-8 and under 65,537 bytes.
+A token begins with `a–z` and can contain lowercase letters, digits and underscores, up to 24 characters. Avoid Windows device names. Catalog IDs use eight hex digits without `0x`. Zero and `FFFFFFFF` are reserved. Use UTF-8 and keep the JSON at or below 65,536 bytes.
 
 The product ID is the lowercase Jenkins one-at-a-time hash of `vf.creator.collection.item`. Changing a label or price leaves it stable. Changing the namespace or item key creates a new purchase identity. Keep the actor and template unchanged for released IDs. Never reuse an old ID for a different garment. A hash can collide. The framework refuses conflicting packs instead of assigning priority based on load order.
 
@@ -129,6 +129,10 @@ The validator checks file structure, lengths and names. It cannot certify riggin
 5. The selected kit must be resident in Modmee during registration. A saved entry on disk alone is insufficient. A missing picture variant never falls back to plain.
 
 The integration targets the 0.42.8 library layout. It checks the entry, actor, kit identity, model declarations, file metadata and digest format. Modmee remains responsible for validating the complete imported content. Library files stay with their owner. A pack that references a Modmee entry requires that exact entry on the player's machine.
+
+## Sharing your work
+
+You choose the license for your original clothing assets and manifest. The [framework license](../LICENSE) covers ViceFramework files. A ZIP built by the pack exporter contains only your manifest and the declared models. It omits separate files such as a custom license, so include your terms on the distribution page or alongside the pack ZIP. If you also redistribute ViceFramework, keep the license, dependency notices and source archive that come with its download.
 
 ## Limits and next checks
 
