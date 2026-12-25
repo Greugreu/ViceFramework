@@ -1,0 +1,137 @@
+# Making a ViceFramework pack
+
+Start with [Pack Studio](../studio/index.html) on your computer. It runs from disk in a modern browser. Use **Open JSON** to edit a manifest and **Export JSON** to download `wardrobe.json`. The editor keeps changes in the open tab until you export. The file list and preview describe the pack, including its product label. The game renders the model.
+
+## One model, two finishes
+
+Decide on a permanent namespace and item keys before sharing the pack. In this example, both products reference `wrap`, so they use the same three files. The second item has its own price, material donor and product ID.
+
+```json
+{
+  "version": 1,
+  "namespace": "atelier.tidal",
+  "author": "Tidal Studio",
+  "items": [
+    {
+      "id": "wrap",
+      "actor": "lucia",
+      "name": "Tidal Wrap",
+      "finish": "Deep indigo",
+      "template": "DF709AA2",
+      "price": 539,
+      "shop": {"supplier": "9156F9F0", "rack": "97B486C5", "anchor": "DF709AA2"},
+      "source": {"type": "model", "fits": {"all": "wrap"}}
+    },
+    {
+      "id": "wrap_pleated",
+      "actor": "lucia",
+      "name": "Tidal Wrap",
+      "finish": "Pleated finish",
+      "template": "DF709AA2",
+      "price": 615,
+      "shop": {"supplier": "9156F9F0", "rack": "97B486C5", "anchor": "DF709AA2"},
+      "source": {"type": "model", "fits": {"all": "wrap"}, "material": "51D612F9"}
+    }
+  ]
+}
+```
+
+The identifiers above illustrate a skirt template and a Nola shop preset. The donor still needs a compatible export and an in-game visual check. The finish label alone never recolors the model.
+
+1. Save the JSON in `atelier.tidal/wardrobe.json`.
+2. Export `vf_atelier_tidal_wrap.zdd`, `vf_atelier_tidal_wrap+hi.zdd` and `vf_atelier_tidal_wrap+lo.zdd` under `atelier.tidal/models/`. The filename prefix comes from the namespace. Use lower case.
+3. Run the following in a terminal next to the Creator Kit executable.
+
+```powershell
+.\ViceFramework.exe id atelier.tidal wrap
+.\ViceFramework.exe id atelier.tidal wrap_pleated
+.\ViceFramework.exe inspect .\atelier.tidal
+.\ViceFramework.exe pack .\atelier.tidal .\atelier.tidal.zip
+```
+
+The IDs are `F0BBEACE` and `48F90167`. With no models supplied, `inspect` reports missing files and `pack` refuses to create the ZIP. A successful export contains the manifest and each declared model level once. It omits drafts, unrelated files and linked libraries. The exporter refuses to overwrite an existing ZIP.
+
+To check collisions across a collection, put each namespace directory directly under a single folder and run `ViceFramework.exe check .\packs`. The CLI returns zero when it accepts at least one product and detects no errors. An offline check cannot verify a live kit, store or save.
+
+## What the fields mean
+
+| Field | Rule |
+| --- | --- |
+| `version` | Integer `1`. Use the [v1 schema](../schema/wardrobe.v1.schema.json) in an editor. The CLI also checks duplicate keys, byte lengths and dependencies. |
+| `namespace` | Exactly `creator.collection`, equal to the folder name. Each part is a lowercase token. |
+| `author` | Credit line, 1–80 UTF-8 bytes. |
+| `items[].id` | Permanent lowercase token, unique in the pack. Each finish gets a distinct key. |
+| `actor` | `lucia` or `jason`. Use templates and donors made for that actor and clothing layer. |
+| `name` and `finish` | Distinct visible labels, 1–64 UTF-8 bytes each. No padding or control characters. |
+| `template` | Stock wearable item ID. Determines the purchase template, clothing layer and fitting behavior. |
+| `price` | Whole dollars from 1 to 10,000,000. |
+| `shop.supplier` | Inclusion rule for the retailer that can sell the new item. |
+| `shop.rack` | Retail category containing the stock anchor. |
+| `shop.anchor` | Stock item with exactly one position on that rack and one in the matching home wardrobe. Its clothing layer must match the template. |
+| `source` | Pick one of the four source types below. Unknown keys are rejected. |
+
+A token begins with `a–z` and can contain lowercase letters, digits and underscores, up to 24 characters. Avoid Windows device names. Catalog IDs use eight hex digits without `0x`. Zero and `FFFFFFFF` are reserved. Keep the JSON in UTF-8 and under 65,537 bytes.
+
+The product ID is the lowercase Jenkins one-at-a-time hash of `vf.creator.collection.item`. Changing a label or price leaves it stable. Changing the namespace or item key creates a new purchase identity. Keep the actor and template unchanged for released IDs. Never reuse an old ID for a different garment. A hash can collide. The framework refuses conflicting packs instead of assigning priority based on load order.
+
+Pack Studio includes 28 [starting presets](../studio/racks.js). Selecting a preset sets the stock template and all three shop IDs. Edit the template afterward if another cut shares that actor and layer. Runtime checks are authoritative. A retailer mod can change the catalog.
+
+## Source choices
+
+### Original model
+
+[Model example](../examples/example.tailor/wardrobe.json) · both adapters
+
+Use `{"type":"model","fits":{"all":"wrap"}}` only when a single model works in every state of the template. When the game requires different fits, provide every state exactly once. For example, a template with three states could use
+
+```json
+{
+  "type": "model",
+  "fits": {
+    "44E21C90": "wrap",
+    "3015F998": "wrap_mid",
+    "37B8586C": "wrap_alt"
+  }
+}
+```
+
+Each distinct model key needs all three levels. A state ID denotes a garment fit, while `+hi` and `+lo` control model detail. Repeated keys within a pack share the same registered model. The adapter rejects incomplete or extra states. `44E21C90` is the normal fitting state. Verify the other IDs against your template.
+
+**Export contract**
+
+- Supply an authored, rigged, loose, uncompressed B1 RSC8 garment for this game. The header profile is `0x1FB1`. The system and graphics sizes use low nibbles `B` and `1` and must span the file after the 16-byte header.
+- All three levels must contain the same base stem ID once in their system section. For example, use the lower-case hash of `vf_atelier_tidal_wrap` without an extension or level suffix. Renaming an existing file cannot update its internal name.
+- Use the correct skeleton, weights, fitting states, shaders and UV layout. The direct path retains the template's surface data and normals by default. An optional `material` key chooses a compatible same-layer kit for the surface, palette and tint. The model still needs matching shader behavior.
+- Keep each file at or below 64 MiB, all models in a pack at or below 256 MiB and each complete model path at or below 250 UTF-8 bytes. A pack accepts up to 32 model keys and each item up to 32 fit states.
+
+The validator checks file structure, lengths and names. It cannot certify rigging, embedded resources, visual quality or safety. No conversion, skinning, texture baking, shader authoring or cloth simulation is performed here. Use trusted game-ready exports.
+
+### Material variant
+
+[Material example](../examples/example.finishes/wardrobe.json) · both adapters
+
+`{"type":"restyle","kit":"51D612F9"}` uses the stock template's shape and normals with a compatible donor's surface and color. The donor must have a resolved preset, a palette and compatible fitting states. A different material cannot move an opaque mesh to a transparent rendering pass. For sheer fabric, export the required transparency behavior in the new model and check both faces, seams and overlapping layers in game.
+
+### Resident kit
+
+[Kit example](../examples/example.resident/wardrobe.json) · both adapters
+
+`{"type":"kit","kit":"EBD00001"}` links to an existing compatible garment already supplied by the game or another provider. The example ID is illustrative. The provider must load and keep its kit available. The framework assigns a separate product ID and verifies the copied garment. It never bundles the provider's assets.
+
+### Modmee library
+
+[Library example](../examples/example.imports/wardrobe.json) · VISE adapter with Modmee
+
+1. Import and save the garment in [Modmee Garment Studio](https://github.com/Modmee/modmee-character-editor/blob/v0.42.8/GARMENT-STUDIO.md).
+2. Keep Modmee's independent `game_wardrobe` grant disabled for this integration. The adapter checks `plugins/modmee.ini` without changing it.
+3. Run `ViceFramework.exe modmee .\plugins`. Choose the saved entry ID, matching actor and exact `plain` or `picture` appearance.
+4. Use a source such as `{"type":"modmee","entry":"harbor-cafef00d","appearance":"picture"}`. Run `ViceFramework.exe inspect .\example.imports .\plugins` to check the local library. Without the last argument the CLI reports the dependency as unchecked.
+5. The selected kit must be resident in Modmee during registration. A saved entry on disk alone is insufficient. A missing picture variant never falls back to plain.
+
+The integration targets the 0.42.8 library layout. It checks the entry, actor, kit identity, model declarations, file metadata and digest format. Modmee remains responsible for validating the complete imported content. Library files stay with their owner. A pack that references a Modmee entry requires that exact entry on the player's machine.
+
+## Limits and next checks
+
+Use up to 24 items per pack, 64 active products and 64 pack directories. The 64-line preload capacity is shared with other mods. Folders beginning with `_` or `.` are ignored. Use ordinary local directories and files. Links and Windows reparse points are refused.
+
+See [runtime compatibility](compatibility.md) and [the live acceptance checklist](testing.md) before publishing a pack.

@@ -1,0 +1,64 @@
+# Compatibility and recovery
+
+ViceFramework 0.1.0 is a **single-player technical preview** targeting the Windows x64 game build `1.0.2.1`. The adapters, simulated store and packaging are tested offline. Live timing, rendering and purchase persistence are open tests. Use a disposable save copy for first runs.
+
+## Loader combinations
+
+| Environment | Adapter | Direct models | Material and kit sources | Modmee library links |
+| --- | --- | --- | --- | --- |
+| VODKA without VISE | `mods/ViceFramework.dll` | Yes | Yes, when donors are present | Skipped |
+| VODKA with VISE 0.9.10 | `plugins/ViceFramework.asi` | Yes | Yes, when donors are present | Requires active Modmee |
+| No game loader | CLI and Pack Studio only | File checks | Manifest checks | Local index checks |
+
+“Yes” indicates an implemented registration path tested with fixtures. VODKA 0.9.2 is the target native loader. The standalone build binds its own script and text callbacks on the supported image. It includes a private subset of [VISE](https://github.com/letilav0/VISE/tree/v0.9.10) services. The VISE adapter uses the host's script tick, native store, item and Game UI text services.
+
+The standalone loader yields to an active VISE core or ASI. It also checks for `vise_core.dll` and `xinput1_4.dll` together at the VODKA root, since the VISE proxy may start later. If that pair is present, install the ASI. A second adapter cannot claim the same process's registration marker. Close the game completely before switching builds.
+
+Both adapters look in `plugins/ViceFramework/packs/`. The folder name is a data convention even on a standalone installation. Never put a model pack into `mods` or the framework DLL into `plugins`.
+
+## How a product is registered
+
+1. Read ordinary pack folders and validate the manifests and declared model resources. Reject namespace, product and model-name conflicts. Ignore any undeclared files.
+2. Resolve a stable product ID. Check the stock template, character, shop anchor, layer, existing tables and preload mapping. A previously registered item can prepare its kit early during a save load.
+3. For an original model, bind the three levels, require free slots and check each newly registered handle. An occupied slot or an incompatible streaming service blocks the model. The adapter has no replacement operation.
+4. Stage an independent clothing record. Check the copied parts, attachment lists and source data. Reserve a title and finish. Request a separate item record and price.
+5. Verify the shop and home wardrobe placement, then publish the supplier list. Check the price, label ownership, supplier and count. Persist the mapping only after the listing passes those checks.
+6. Recheck active products periodically. If an external kit disappears or the listing changes, attempt to withdraw the affected item while preserving other list entries. The game retains any allocated streaming slots and already exposed kit records until exit. A full restart is required after changes.
+
+Each registration attempt runs on the script tick. Work is scheduled across ticks so one large pack cannot register every item in one callback. A pack can still cause loading delays, especially with large assets. The host checks identifiers and layout. It cannot evaluate an artist's mesh, physics or texture quality.
+
+The underlying SDK references include [native wardrobe and store operations](https://github.com/letilav0/VISE/blob/v0.9.10/docs/native-wardrobe-store.md), [shop declarations](https://github.com/letilav0/VISE/blob/v0.9.10/docs/ui/wardrobe-shop-sdk.md) and [loose asset registration](https://github.com/letilav0/VISE/blob/v0.9.10/docs/vfs-modding-guide.md). The portable rules are shared by both adapters.
+
+## Saves and removal
+
+- The game owns payment, inventory and outfit saves. ViceFramework requests shop entries and carries no automatic purchase, grant or equip command. It never directly edits save files.
+- `vise_item_preload.txt` beside the game loader maps a registered product ID to its stock template. It allows item references to be recognized before the custom kit is ready. Brief template appearance is possible. A persistent fallback, disappearing item or changed outfit is a failed live test.
+- The VISE host owns its global preload service. Standalone reads only matching product/template pairs from eligible installed packs for early restoration. New entries use the same file format. Other rows and `KIT` flags are preserved. Line order and spacing can change when a service writes the map.
+- Up to 64 item mappings are available across the shared file. A conflicting template, malformed row, forced kit or full map can block new items. Never delete the shared file to clear one product.
+- To switch adapters, close the game, move the old adapter outside its loader folder, install the other and keep the packs and preload file. Switch to stock clothing before removing a pack or its provider. Save in a separate slot, exit completely, move the pack outside `packs` and test on a copy. Existing saves may still refer to the product. Removal does not delete the mapping or refund a purchase.
+- To recover from a failed trial, close the game, restore the previous adapter and pack set, and use the matching backups of your save and preload file. Do not mix a previous global preload backup with unrelated newer purchases.
+
+## Other mods
+
+- **Modmee** · The VISE integration reads the [Garment Studio library](https://github.com/Modmee/modmee-character-editor/blob/v0.42.8/source/src/garment_studio/gs_library.hpp) and waits for the selected resident kit. [Modmee's own wardrobe grants](https://github.com/Modmee/modmee-character-editor/blob/v0.42.8/README.md#L1324-L1328) must be disabled to avoid competing ownership. No library entries are created, edited or redistributed.
+- **ShopStock** · With `ShopStock.asi` present the VISE adapter waits for its stock additions before publishing. An incompatible version that changes those signals can leave products waiting.
+- **SarongMaxi** · The separate `SarongMaxi.asi` expects exclusive ownership of the Lucia De’Luge stock list. ViceFramework reserves its legacy product ID and withholds new items for supplier `0059FB7F` while that plugin is loaded. Other suppliers can still register.
+- **VFS and catalog replacements** · A changed streaming entry point, including an incompatible VFS hook, blocks direct models. No callback chaining is attempted. Avoid competing edits to the same item, shop or wardrobe list. There is no hot reload.
+- **Presentation** · A cloned purchase may keep a template swatch. Names, prices and IDs are separate. A bespoke texture thumbnail or a new transparent rendering pass needs additional model or UI work.
+
+## Log guide
+
+Look in `mods/ViceFramework.log` on standalone or search `vise.log` for `[ViceFramework]` on VISE. A log entry confirms only the stage named in the message.
+
+| Message | What to check |
+| --- | --- |
+| `VISE detected` | Use the ASI under VISE. Leave only one adapter installed. |
+| `no eligible products` or `Nothing loaded` | Check folder depth and spelling. Standalone skips Modmee sources. |
+| `unsupported image` or `build check failed` | Verify build 1.0.2.1 and conflicting services. Other builds are unsupported. |
+| `waiting for resident kit` | Confirm the provider, actor and exact saved appearance. |
+| `waiting for the retailer` | Check the anchor, retailer and active stock mods. |
+| `wrong actor, rack, or ambiguous wardrobe placement` | Pick an anchor that appears once in the intended category and once in the matching closet. |
+| `existing resource would be replaced` | Export the model with a unique internal name. Check all three file levels. |
+| `withheld` | Read the reason and product ID, validate the pack and restart after correcting it. |
+| `incomplete rollback` | The live table changed. Exit without overwriting the test save, remove the conflicting pack and restart. |
+| `listed` | Verify the actual shop item, preview, purchase, wardrobe and cold reload using the [test plan](testing.md). |

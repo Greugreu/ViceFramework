@@ -1,0 +1,64 @@
+# Testing ViceFramework
+
+## Scope
+
+The preview uses synthetic fixtures. Tests exercise the compiled Windows entry points on safe startup and refusal paths. A simulated shop then exercises the registration code using private test data. These tests do not start a game, open a real save, execute a synthetic model or prove that a purchase survives a live restart.
+
+| Suite | Coverage |
+| --- | --- |
+| `core` | JSON and identifier rules, model and Modmee metadata, conflicting names, fitting states, new slots, timeouts and withdrawal |
+| `identity` | The fixed product ID for `sample.dunes.cape` across hosts |
+| `pack` | Pinned dependency files, generated fixture resources, ZIP member allowlist, duplicate exports and deterministic bytes |
+| `studio` | All 28 shop presets, example imports, validation, variants and agreement with CLI product IDs |
+| `retail` | Synthetic catalog rows, private labels, actor and layer checks, prices, shared model variants, stock integrity, rollback, cold registration and late-arriving kits |
+| `standalone` | DLL startup and refusal paths, adapter ownership, text labels, private service dispatch, preload filtering and adapter switching against a simulated host |
+| `distribution` | Separate Windows packages, actual import/export tables, license files and byte-stable reruns |
+
+The tests create scratch files under the system temporary directory. The simulated model headers are intentionally incomplete and must never be installed. The fixture store uses private data pages. No game code is called from it.
+
+## Reproduce
+
+On Windows, use the [build instructions](../README.md#build-the-zips). Configure in fresh build directories to verify that each adapter also works on its own.
+
+```powershell
+cmake -S . -B build/native -A x64 -DVF_STANDALONE=ON -DVF_PLUGIN=OFF
+cmake --build build/native --config Release
+ctest --test-dir build/native -C Release --output-on-failure
+
+cmake -S . -B build/vise -A x64 -DVF_STANDALONE=OFF -DVF_PLUGIN=ON
+cmake --build build/vise --config Release
+ctest --test-dir build/vise -C Release --output-on-failure
+```
+
+For the portable core and CLI on a C++20 toolchain, run
+
+```sh
+cmake -S . -B build/portable -DCMAKE_BUILD_TYPE=Release
+cmake --build build/portable
+ctest --test-dir build/portable --output-on-failure
+```
+
+Python 3.9+ enables `pack` and, on MSVC x64, `distribution`. Node 18+ enables `studio`. Both tools are optional for compiling. Install both before configuring to exercise all seven suites in the combined Windows build. Use `ctest --test-dir build -C Release -N` to see which suites were enabled. The DLL-only configuration skips loading the ASI, and the ASI-only configuration has no native service dependency.
+
+## Verify the editor
+
+1. Open `studio/index.html` offline. The initial `atelier.tidal.wrap` ID must be `F0BBEACE`.
+2. Select **Variant**, change the key to `wrap_pleated`, price to `615` and material to `51D612F9`. Expect `48F90167` and only three model files.
+3. Enter a duplicated item key or duplicate fit. Export should become unavailable. Correct the duplicate, export and reopen the manifest. Check that the fitting table, price and donor survive.
+4. Open each example. Confirm that the template and actor match, that an absent model fails file validation, and that no live Modmee dependency is claimed without a plugins path.
+
+## Live acceptance checklist
+
+**Pending on both adapters.** Use an artist's own known-good B1 model and a backed-up test save. Record the adapter, build, pack version, product ID and result at each step. Do not mix the two adapters in one run.
+
+- [ ] Boot with an empty packs folder. Confirm no items, new preload rows or startup errors.
+- [ ] Install one original model and two finishes in a clean test profile. Check one `listed` line per product and confirm the exact retailer, actor, rack, labels and prices.
+- [ ] Preview each variant, leave without buying and confirm the previous outfit, inventory and balance.
+- [ ] Buy one finish. Confirm the correct charge, ownership of that finish alone, and unchanged prices and appearance for the template, donor and neighboring clothes.
+- [ ] Check the home wardrobe, alternate fitting states, face and hair, footwear, movement, seated poses, detail transitions, lighting and any transparent surfaces.
+- [ ] Save in a separate slot. Restart fully and verify the purchased garment, stock outfit and balance. Repeat with the original garment equipped.
+- [ ] Close the game, change adapters and keep the packs and preload file. Verify the same IDs and purchases without duplicate rows. Repeat in the other direction.
+- [ ] With VISE and Modmee, verify the exact active picture or plain kit. Confirm that missing or unloaded dependencies withhold the linked listing and leave unrelated garments available.
+- [ ] Equip stock clothing, save separately, close the game and move a pack outside the loader directory. Confirm a clean restart and intact unrelated purchases. Preserve rollback copies throughout.
+
+If a test fails, preserve the original save. Report the failing stage and a short redacted log excerpt. Keep private libraries and game assets local.

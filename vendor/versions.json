@@ -9,6 +9,8 @@
     "yyjson/LICENSE": "45e384d3d52c73cba3a64d6e6c25d47cd738cd8a55c30629e3201046eda62947",
     "yyjson/yyjson.c": "d2d58ef0a3b2267862dc363832c4f3185fd375aea933d5d3419d1a940d6ece2e",
     "yyjson/yyjson.h": "ef803cda5c06b8962face6dfa39c3284b3bcf3e73f4d7317664690cc779679ca",
-    "vise/addon.hpp": "cfee2958499fa4d1089b9f225c34d7e5228773f044a0ee378939df8a199249ee"
-  }
+    "vise/addon.hpp": "cfee2958499fa4d1089b9f225c34d7e5228773f044a0ee378939df8a199249ee",
+    "vise/native_text.hpp": "459a129773637f7545fe028bd31c6b1c9c08283913fb32d2cfb6c13488e09225"
+  },
+  "vise_source_zip_sha256": "5f6bb6c092d7236071cfcb77d70af2a71deb703ba012398d6434cc14dca59e86"
 }

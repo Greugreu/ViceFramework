@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "namespace": "example.tailor",
+  "author": "Example Workshop",
+  "items": [
+    {
+      "id": "tide",
+      "actor": "lucia",
+      "name": "Tide Wrap",
+      "finish": "Deep indigo",
+      "template": "DF709AA2",
+      "price": 539,
+      "shop": {
+        "supplier": "9156F9F0",
+        "rack": "97B486C5",
+        "anchor": "DF709AA2"
+      },
+      "source": {
+        "type": "model",
+        "fits": {
+          "all": "tide"
+        }
+      }
+    },
+    {
+      "id": "pleat",
+      "actor": "lucia",
+      "name": "Tide Wrap",
+      "finish": "Pleated finish",
+      "template": "DF709AA2",
+      "price": 539,
+      "shop": {
+        "supplier": "9156F9F0",
+        "rack": "97B486C5",
+        "anchor": "DF709AA2"
+      },
+      "source": {
+        "type": "model",
+        "fits": {
+          "all": "tide"
+        },
+        "material": "51D612F9"
+      }
+    },
+    {
+      "id": "shell",
+      "actor": "lucia",
+      "name": "Tide Wrap",
+      "finish": "Shell white",
+      "template": "DF709AA2",
+      "price": 539,
+      "shop": {
+        "supplier": "9156F9F0",
+        "rack": "97B486C5",
+        "anchor": "DF709AA2"
+      },
+      "source": {
+        "type": "model",
+        "fits": {
+          "44E21C90": "shell",
+          "3015F998": "shell_mid",
+          "37B8586C": "shell_alt"
+        }
+      }
+    }
+  ]
+}

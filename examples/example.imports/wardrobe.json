@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "namespace": "example.imports",
+  "author": "Example Workshop",
+  "items": [
+    {
+      "id": "jacket",
+      "actor": "jason",
+      "name": "Harbor Jacket",
+      "finish": "Storm canvas",
+      "template": "058C8F69",
+      "price": 280,
+      "shop": {
+        "supplier": "383E56DB",
+        "rack": "85F1E418",
+        "anchor": "058C8F69"
+      },
+      "source": {
+        "type": "modmee",
+        "entry": "harbor-cafef00d",
+        "appearance": "picture"
+      }
+    }
+  ]
+}

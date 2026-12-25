@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Pack Studio · ViceFramework</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="racks.js"></script>
+  <script defer src="format.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="open" viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v3M3 19h16l3-8H6z"/></symbol>
+    <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v12h1"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="add" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  </svg>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 42 36" width="41" height="36" aria-hidden="true">
+        <path fill="#c6f483" d="M0 4h9l5.5 16L22 4h9L16 33h-5zM29 4h13l-3.5 7H26zm-6 13h13l-3.5 7H20z"/>
+      </svg>
+      <span>ViceFramework</span><span class="divider">/</span><span>Pack Studio</span>
+      <small>V1</small>
+    </div>
+    <div class="actions">
+      <button id="load"><svg><use href="#open"/></svg>Open JSON</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <button id="download" class="accent"><svg><use href="#save"/></svg>Export JSON</button>
+    </div>
+  </header>
+  <main>
+    <aside class="pack">
+      <div class="sub">Collection</div>
+      <label>Creator &amp; collection<input id="namespace" spellcheck="false" maxlength="49" placeholder="creator.collection"></label>
+      <label>Author<input id="author" maxlength="80"></label>
+      <p class="hint">Keep the namespace and item key stable after release. Both identify the purchase in a save.</p>
+      <div class="sub itemsHead">Items <span id="counter"></span></div>
+      <nav id="items" aria-label="Pack items"></nav>
+      <button id="new" class="wide"><svg><use href="#add"/></svg>Add item</button>
+    </aside>
+    <section class="edit">
+      <div class="toolbar">
+        <h1 id="current">Edit item</h1>
+        <div class="actions">
+          <button id="duplicate" title="Copy the item with a new key"><svg><use href="#copy"/></svg>Variant</button>
+          <button id="remove" title="Remove item" aria-label="Remove item"><svg><use href="#cross"/></svg></button>
+        </div>
+      </div>
+      <div class="grid">
+        <label>Item key<input id="key" maxlength="24" spellcheck="false"></label>
+        <label>Character<select id="actor"><option value="lucia">Lucia</option><option value="jason">Jason</option></select></label>
+        <label>Garment name<input id="name" maxlength="64"></label>
+        <label>Finish<input id="finish" maxlength="64"></label>
+      </div>
+      <h2><span>01</span>Garment source</h2>
+      <div class="grid">
+        <label class="full">Source type
+          <select id="type">
+            <option value="model">Original model · game-ready ZDD</option>
+            <option value="modmee">Modmee · saved garment</option>
+            <option value="kit">Existing kit · resident in game</option>
+            <option value="restyle">Material variant · compatible donor</option>
+          </select>
+        </label>
+        <div id="model" class="full grid">
+          <label>Fitting states<select id="mode"><option value="all">One for all fits</option><option value="per">Map each fit</option></select></label>
+          <label id="stemLabel">Model key<input id="stem" maxlength="24" spellcheck="false"></label>
+          <div class="full" id="fitList" hidden>
+            <div class="fitHeader"><span>State ID</span><span>Model key</span></div>
+            <div id="fitRows"></div>
+            <button id="addFit"><svg><use href="#add"/></svg>Add fit</button>
+          </div>
+          <label class="full">Material kit ID · optional<input id="material" spellcheck="false" maxlength="8" placeholder="Leave blank for the template fabric"></label>
+        </div>
+        <div id="modmee" class="full grid" hidden>
+          <label>Library entry ID<input id="entry" placeholder="harbor-cafef00d" spellcheck="false" maxlength="48"></label>
+          <label>Appearance<select id="appearance"><option value="plain">Plain</option><option value="picture">Picture</option></select></label>
+        </div>
+        <label id="kitLabel" class="full" hidden>Source kit ID<input id="kit" spellcheck="false" maxlength="8" placeholder="8 hex digits"></label>
+      </div>
+      <p class="hint" id="sourceHint"></p>
+      <h2><span>02</span>Store placement</h2>
+      <div class="grid">
+        <label class="full">Shop and rack<select id="preset"></select></label>
+        <label>Price in dollars<input id="price" type="number" step="1" min="1" max="10000000"></label>
+        <label>Template ID<input id="template" maxlength="8" spellcheck="false"></label>
+      </div>
+      <details id="advanced">
+        <summary>Catalog IDs</summary>
+        <div class="grid three">
+          <label>Supplier<input id="supplier" maxlength="8" spellcheck="false"></label>
+          <label>Rack<input id="rack" maxlength="8" spellcheck="false"></label>
+          <label>Anchor<input id="anchor" maxlength="8" spellcheck="false"></label>
+        </div>
+        <p class="hint">The anchor fixes the rack and home category. Use the same character and clothing layer as the template.</p>
+      </details>
+      <p class="hint" id="shopHint"></p>
+    </section>
+    <aside class="result">
+      <div class="sub">Product label</div>
+      <section id="ticket">
+        <div class="notch"></div>
+        <div class="tags"><span id="previewActor"></span><span id="previewType"></span></div>
+        <div id="previewName"></div>
+        <div id="previewFinish"></div>
+        <div class="row"><strong id="previewPrice"></strong><span id="previewShop"></span></div>
+        <div class="tear"></div>
+        <div class="row serial">
+          <div><small>PRODUCT ID</small><code id="sku"></code></div>
+          <svg id="bars" viewBox="0 0 125 36" width="125" height="36" aria-hidden="true"></svg>
+        </div>
+      </section>
+      <div class="status" id="status" role="status"></div>
+      <div class="tabs">
+        <button id="showFiles" aria-pressed="true">Pack files</button>
+        <button id="showJson" aria-pressed="false">JSON</button>
+      </div>
+      <div id="files"></div>
+      <pre id="json" hidden></pre>
+      <p class="hint">Export saves <code>wardrobe.json</code> only. Place it in the named folder alongside any models. Run the validator before installation.</p>
+    </aside>
+  </main>
+  <footer>
+    <span>ViceFramework · 0.1.0 preview</span>
+    <span>Offline editor · No uploads or automatic saves</span>
+  </footer>
+  <dialog id="question">
+    <h2 id="questionText"></h2>
+    <form method="dialog" class="actions">
+      <button value="cancel" autofocus>Cancel</button>
+      <button class="primary" value="ok">Continue</button>
+    </form>
+  </dialog>
+  <div id="toast" role="alert" hidden></div>
+</body>
+</html>

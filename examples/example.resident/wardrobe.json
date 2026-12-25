@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "namespace": "example.resident",
+  "author": "Example Workshop",
+  "items": [
+    {
+      "id": "tailored",
+      "actor": "jason",
+      "name": "Coast Jacket",
+      "finish": "Olive linen",
+      "template": "2520B585",
+      "price": 465,
+      "shop": {
+        "supplier": "CF8E24BD",
+        "rack": "57719501",
+        "anchor": "2520B585"
+      },
+      "source": {
+        "type": "kit",
+        "kit": "EBD00001"
+      }
+    }
+  ]
+}

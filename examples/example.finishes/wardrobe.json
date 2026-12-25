@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "namespace": "example.finishes",
+  "author": "Example Workshop",
+  "items": [
+    {
+      "id": "pleat",
+      "actor": "lucia",
+      "name": "Tide Wrap",
+      "finish": "Pleated finish",
+      "template": "DF709AA2",
+      "price": 539,
+      "shop": {
+        "supplier": "9156F9F0",
+        "rack": "97B486C5",
+        "anchor": "DF709AA2"
+      },
+      "source": {
+        "type": "restyle",
+        "kit": "51D612F9"
+      }
+    }
+  ]
+}

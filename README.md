@@ -1,0 +1,84 @@
+# ViceFramework
+
+**Add a garment as a new shop item. Keep the original in the wardrobe.**
+
+[![Support me on Ko-fi](docs/assets/kofi.svg)](https://ko-fi.com/X6V02D3JRN)
+
+ViceFramework reads clothing packs for Lucia and Jason. An artist supplies a game-ready model and a small JSON file. The framework assigns a stable product ID, checks the fit and store references, and requests a separate shop listing, price and wardrobe entry.
+
+**0.1.0 technical preview** · Windows x64 · game build `1.0.2.1` · single-player
+
+The adapters and registration logic have been tested with synthetic fixtures. A live purchase, actual garment rendering and save restoration still need an in-game test with an artist's export. Back up your save before trying the preview.
+
+## Pick one adapter
+
+| Your setup | Install under the VODKA root | What you can use |
+| --- | --- | --- |
+| VODKA without VISE | `mods/ViceFramework.dll` | Original ZDD models, material variants and resident kits |
+| VODKA with VISE 0.9.10 | `plugins/ViceFramework.asi` | The same packs, plus links to an active Modmee library when Modmee is installed |
+
+**Standalone needs neither a VISE installation nor Modmee.** It compiles selected MIT-licensed VISE services into the DLL. Both adapters share the same pack folder, product IDs and preload file. A process-wide guard blocks a second registration owner.
+
+The [Creator Kit](docs/pack-format.md) works offline. You only need the game adapter when testing a garment in the game. This repository distributes source. [Build the ZIPs](#build-the-zips) with CMake and Python.
+
+## Install a pack
+
+1. Close the game. Back up your save and any existing `vise_item_preload.txt`.
+2. Extract **one** adapter ZIP to the VODKA root, where the `mods` and `plugins` folders belong.
+3. Extract the author's pack ZIP to the same root. Check that the manifest is exactly one folder below `packs`.
+4. Start the game and check `mods/ViceFramework.log` for standalone or `vise.log` for VISE. Look for `[ViceFramework] listed` and the product ID. Visit the retailer advertised by the pack author.
+
+```text
+plugins/
+└── ViceFramework/
+    └── packs/
+        └── atelier.tidal/
+            ├── wardrobe.json
+            └── models/
+                ├── vf_atelier_tidal_wrap.zdd
+                ├── vf_atelier_tidal_wrap+hi.zdd
+                └── vf_atelier_tidal_wrap+lo.zdd
+```
+
+An empty installation adds no items. The example manifests are authoring templates. Only install packs from authors you trust. See [compatibility, removal and troubleshooting](docs/compatibility.md).
+
+## Make a garment
+
+Open [`studio/index.html`](studio/index.html) from a local checkout or the extracted Creator Kit. No server, login or game installation is needed for the editor.
+
+- Choose a character, a shop preset and a stock template from the correct clothing layer.
+- Enter the model key. Pack Studio lists the exact filenames your exporter needs to write.
+- Choose **Variant** to reuse a cut. Give it a new item key, finish, price and a compatible material kit. The two products can share all three model files.
+- Export `wardrobe.json`. Validate it alongside your assets and create a ZIP for players.
+
+```powershell
+.\ViceFramework.exe inspect .\atelier.tidal
+.\ViceFramework.exe pack .\atelier.tidal .\atelier.tidal.zip
+```
+
+![Pack Studio showing two finishes for one model, a shop preset and the expected pack files](docs/assets/studio.png)
+
+Pack Studio edits item definitions and previews the label. Export and rig the mesh in your own tools. The direct model path accepts loose B1 ZDDs. A `.blend`, FBX or GLB file needs a separate export step. Modmee users can instead reference an existing, loaded Garment Studio entry.
+
+**[Pack format and examples](docs/pack-format.md)** · **[JSON Schema](schema/wardrobe.v1.schema.json)** · **[Adapter behavior](docs/compatibility.md)** · **[Test plan](docs/testing.md)**
+
+## Build the ZIPs
+
+Use Visual Studio 2022 with the C++ x64 tools and Windows SDK, CMake 3.20 or newer, and Python 3.9 or newer. Install Node 18 or newer to run the Pack Studio tests. From a developer shell at the repository root, run
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DVF_STANDALONE=ON -DVF_PLUGIN=ON
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+python tools/package.py build/Release dist
+```
+
+Choose a new or empty destination for packaging. The script creates the Creator Kit and a ZIP for each compiled adapter, plus `SHA256SUMS.txt`. Nothing is installed automatically.
+
+For a single adapter, leave the other option off in a fresh build directory. The VISE adapter uses headers included in the repository. The standalone build fetches a [pinned VISE source ZIP](https://codeload.github.com/letilav0/VISE/zip/331c34c436040ece900668ce9da5e3d89cd6210f) at configure time and checks its SHA-256 against [the dependency lock](vendor/versions.json). For an offline build, pass `-DVF_VISE_ARCHIVE=path/to/VISE.zip` with that exact archive. Neither adapter downloads code at runtime.
+
+For the portable C++20 library and validator, build with both adapter options off. See [testing](docs/testing.md) for standalone-only, VISE-only and portable builds.
+
+## Project status and credits
+
+The original ViceFramework code has no project license selected yet. [Third-party notices](NOTICES.md) cover the included and compiled dependencies. ViceFramework is an independent project. No game files, commercial meshes, user saves or Modmee library entries are included.

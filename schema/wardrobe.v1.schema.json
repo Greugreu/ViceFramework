@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Greugreu/ViceFramework/main/schema/wardrobe.v1.schema.json",
+  "title": "ViceFramework clothing pack v1",
+  "description": "The CLI also verifies dependencies, byte limits, reserved and duplicate IDs, file paths and model headers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "namespace",
+    "author",
+    "items"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "namespace": {
+      "type": "string",
+      "pattern": "^(?!(?:con|prn|aux|nul|(?:lpt|com)[0-9])(?:\\.|$))[a-z][a-z0-9_]{0,23}\\.(?!(?:con|prn|aux|nul|(?:lpt|com)[0-9])(?:\\.|$))[a-z][a-z0-9_]{0,23}$"
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?! )(?!.* $)[^\\u0000-\\u001f\\u007f]+$",
+      "description": "The validator also enforces an 80-byte UTF-8 limit."
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^(?!(?:con|prn|aux|nul|(?:lpt|com)[0-9])(?:\\.|$))[a-z][a-z0-9_]{0,23}$"
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^(?!00000000$)(?![fF]{8}$)[A-Fa-f0-9]{8}$"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^(?! )(?!.* $)[^\\u0000-\\u001f\\u007f]+$",
+      "description": "The validator also enforces a 64-byte UTF-8 limit."
+    },
+    "shop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supplier",
+        "rack",
+        "anchor"
+      ],
+      "properties": {
+        "supplier": {
+          "$ref": "#/$defs/hash"
+        },
+        "rack": {
+          "$ref": "#/$defs/hash"
+        },
+        "anchor": {
+          "$ref": "#/$defs/hash"
+        }
+      }
+    },
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "fits"
+          ],
+          "properties": {
+            "type": {
+              "const": "model"
+            },
+            "material": {
+              "$ref": "#/$defs/hash",
+              "description": "Optional same-layer kit supplying a compatible surface and color."
+            },
+            "fits": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "all"
+                  ],
+                  "properties": {
+                    "all": {
+                      "$ref": "#/$defs/name"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 32,
+                  "propertyNames": {
+                    "$ref": "#/$defs/hash"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/name"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "entry",
+            "appearance"
+          ],
+          "properties": {
+            "type": {
+              "const": "modmee"
+            },
+            "entry": {
+              "type": "string",
+              "pattern": "^(?!(?:con|prn|aux|nul|(?:com|lpt)[0-9])$)[a-z0-9][a-z0-9-]{2,47}$"
+            },
+            "appearance": {
+              "enum": [
+                "plain",
+                "picture"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "kit"
+          ],
+          "properties": {
+            "type": {
+              "const": "kit"
+            },
+            "kit": {
+              "$ref": "#/$defs/hash"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "kit"
+          ],
+          "properties": {
+            "type": {
+              "const": "restyle"
+            },
+            "kit": {
+              "$ref": "#/$defs/hash"
+            }
+          }
+        }
+      ]
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "actor",
+        "name",
+        "finish",
+        "template",
+        "price",
+        "shop",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/name"
+        },
+        "actor": {
+          "enum": [
+            "lucia",
+            "jason"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/label"
+        },
+        "finish": {
+          "$ref": "#/$defs/label"
+        },
+        "template": {
+          "$ref": "#/$defs/hash"
+        },
+        "price": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        },
+        "shop": {
+          "$ref": "#/$defs/shop"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    }
+  }
+}
