@@ -10,7 +10,7 @@ The preview uses synthetic fixtures. Tests exercise the compiled Windows entry p
 | `identity` | The fixed product ID for `sample.dunes.cape` across hosts |
 | `pack` | Pinned dependency files, generated fixture resources, ZIP member allowlist, duplicate exports and deterministic bytes |
 | `studio` | All 28 shop presets, example imports, validation, variants and agreement with CLI product IDs |
-| `retail` | Synthetic catalog rows, private labels, actor and layer checks, prices, shared model variants, stock integrity, rollback, cold registration and late-arriving kits |
+| `retail` | Synthetic catalog rows, labels, actor and layer checks, prices, independent meshes on one template, shared model variants, rollback, cold registration, late-arriving kits and VISE plugin paths |
 | `standalone` | DLL startup and refusal paths, adapter ownership, text labels, private service dispatch, preload filtering and adapter switching against a simulated host |
 | `distribution` | Separate Windows packages, actual import/export tables, MPL and MIT notices, matching source archives and byte-stable reruns |
 
@@ -58,9 +58,10 @@ When adding a source file to this project, mark original code with `SPDX-License
 **Pending on both adapters.** Use an artist's own known-good B1 model and a backed-up test save. Record the adapter, build, pack version, product ID and result at each step. Do not mix the two adapters in one run.
 
 - [ ] Boot with an empty packs folder. Confirm no items, new preload rows or startup errors.
-- [ ] Install one original model and two finishes in a clean test profile. Check one `listed` line per product and confirm the exact retailer, actor, rack, labels and prices.
-- [ ] Preview each variant, leave without buying and confirm the previous outfit, inventory and balance.
-- [ ] Buy one finish. Confirm the correct charge, ownership of that finish alone, and unchanged prices and appearance for the template, donor and neighboring clothes.
+- [ ] Install one original garment with a clearly different silhouette from its template. Verify its `listed` line, retailer, actor, rack, labels and price. Check that the shop and wardrobe display the artist's model and still offer the unmodified stock garment.
+- [ ] Add a second mesh on the same template and optionally a second finish of the first design. Confirm separate IDs, the intended shapes for all fits and no stock replacements.
+- [ ] Preview each design, leave without buying and confirm the previous outfit, inventory and balance.
+- [ ] Buy one garment. Confirm the correct charge, ownership of that item alone, and unchanged prices and appearance for the template and neighboring clothes.
 - [ ] Check the home wardrobe, alternate fitting states, face and hair, footwear, movement, seated poses, detail transitions, lighting and any transparent surfaces.
 - [ ] Save in a separate slot. Restart fully and verify the purchased garment, stock outfit and balance. Repeat with the original garment equipped.
 - [ ] Close the game, change adapters and keep the packs and preload file. Verify the same IDs and purchases without duplicate rows. Repeat in the other direction.

@@ -15,7 +15,7 @@ VERSION = re.search(
 ).group(1)
 PREFIX = f"ViceFramework-{VERSION}-"
 EDITOR = ("index.html", "style.css", "app.js", "format.js", "racks.js")
-SAMPLES = ("example.finishes", "example.imports", "example.resident", "example.tailor")
+SAMPLES = ("example.finishes", "example.imports", "example.original", "example.resident", "example.tailor")
 GUIDES = ("pack-format.md", "compatibility.md", "testing.md", "assets/studio.png", "assets/kofi.svg")
 PLUGINS = "plugins/ViceFramework/"
 SOURCE_NAME = "ViceFramework-source.zip"
@@ -84,6 +84,8 @@ def creator(build, source):
         "ViceFramework is licensed under MPL 2.0. See LICENSE and NOTICES.md.\r\n"
         f"The corresponding project source is in {SOURCE_NAME} beside this file.\r\n\r\n"
         "Open studio/index.html in your browser. The editor works offline.\r\n"
+        "For a new mesh, open examples/example.original/wardrobe.json in Pack Studio.\r\n"
+        "Choose Original model and supply your own rigged base, +hi and +lo ZDDs.\r\n"
         "See docs/pack-format.md for the model requirements and naming rules.\r\n"
         "Run ViceFramework.exe --help in a terminal for the validator and ZIP exporter.\r\n"
         "The examples are manifest templates. No garment models are included.\r\n"

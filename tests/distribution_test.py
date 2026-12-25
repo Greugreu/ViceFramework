@@ -88,7 +88,9 @@ def main():
                     assert entry == "ViceFramework.exe" and not exports
                     assert "studio/index.html" in files and "schema/wardrobe.v1.schema.json" in files
                     assert not any(n.startswith(("mods/", "plugins/")) for n in files)
-                    assert len([n for n in files if n.endswith("wardrobe.json")]) == 4
+                    assert {n for n in files if n.endswith("wardrobe.json")} == {
+                        n for n in source_names if n.startswith("examples/") and n.endswith("/wardrobe.json")
+                    }
                 else:
                     if "Standalone" in archive:
                         assert entry == "mods/ViceFramework.dll" and exports == {"bbc_mod_init"}

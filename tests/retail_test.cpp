@@ -96,6 +96,52 @@ void models() {
     d.run();
     CHECK(d.phase() == Phase::failed && !mismatch.inserts() && !mismatch.stream.binds);
 }
+void independentModels() {
+    Workspace w;
+    const auto dir = w.path / "plugins/ViceFramework/packs/sample.dunes";
+    const auto models = assets(dir);
+    for (auto level : {"", "+hi", "+lo"})
+        write(models / (std::string("vf_sample_dunes_cape") + level + ".zdd"),
+              resource("vf_sample_dunes_cape"));
+    write(dir / "wardrobe.json",
+          pack(product("dune", mesh) + "," +
+               replace(product("cape", replace(mesh, "dune", "cape")), "Dune cape", "Storm cape")));
+    const auto p = readPack(dir);
+    const auto plugins = w.path / "plugins";
+    // Both garments use one stock template. Neither depends on a material donor,
+    // a resident kit or Modmee. Repeat with the first run's preload file.
+    for (int run = 0; run < 2; ++run) {
+        Sim s(plugins);
+        const auto* base = s.find(cut);
+        CHECK(base);
+        const auto* shape = s.find(base->parent);
+        CHECK(shape && shape->parts && shape->n == 2);
+        const auto* stock = reinterpret_cast<const Part*>(shape->parts);
+        const auto original = std::array{stock[0].drawable, stock[1].drawable};
+        Product first(s, p, 0, {}), second(s, p, 1, {});
+        first.listed();
+        second.listed();
+        s.verify(first.x);
+        s.verify(second.x);
+        CHECK(first.x.sku != second.x.sku && first.x.base == cut && second.x.base == cut);
+        CHECK(s.stream.adds == 6 && s.preloads() == (run ? 0u : 2u));
+        const auto* one = s.find(first.x.sku);
+        const auto* two = s.find(second.x.sku);
+        CHECK(one && two && one->parts && two->parts && one->n == 2 && two->n == 2);
+        const auto* a = reinterpret_cast<const Part*>(one->parts);
+        const auto* b = reinterpret_cast<const Part*>(two->parts);
+        for (size_t i = 0; i < original.size(); ++i) {
+            CHECK(a[i].drawable == s.models.ids().at("vf_sample_dunes_dune"));
+            CHECK(b[i].drawable == s.models.ids().at("vf_sample_dunes_cape"));
+            CHECK(a[i].drawable != b[i].drawable && stock[i].drawable == original[i]);
+            CHECK(a[i].drawable != original[i] && b[i].drawable != original[i]);
+        }
+        second.stop();
+        s.verify(first.x);
+        first.stop();
+        s.verifyOriginals();
+    }
+}
 void modmee() {
     Workspace w;
     auto plugins = w.path / "plugins";
@@ -367,6 +413,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(argc == 1 || argc == 2);
         pairs();
         models();
+        independentModels();
         modmee();
         faults();
         schedule();

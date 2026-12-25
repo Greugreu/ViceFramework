@@ -13,6 +13,7 @@ docs/pack-format.md
 docs/testing.md
 examples/example.finishes/wardrobe.json
 examples/example.imports/wardrobe.json
+examples/example.original/wardrobe.json
 examples/example.resident/wardrobe.json
 examples/example.tailor/wardrobe.json
 include/viceframework.hpp

@@ -6,7 +6,7 @@
   const racks = globalThis.ViceRacks;
   const types = {model:'Model', modmee:'Modmee', restyle:'Material', kit:'Kit'};
   const hints = {
-    model:'Export a base, +hi and +lo ZDD for each model key. A compatible material kit lets variants share one model.',
+    model:'Use your own rigged mesh. Export base, +hi and +lo ZDDs for each new shape. The template supplies fit rules and default fabric.',
     kit:'The kit must be loaded by another provider. Use the same character and clothing layer as the template.',
     restyle:'The donor provides the material and color. The template keeps its mesh, normals and drape. Use compatible shaders. A label change alone does not change the fabric.',
     modmee:'Use the ID shown by ViceFramework modmee. The selected kit must be active in Modmee. Picture requires the textured version.'

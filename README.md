@@ -1,10 +1,12 @@
 # ViceFramework
 
-**Add a garment as a new shop item. Keep the original in the wardrobe.**
+**Turn a garment you model from scratch into a new shop and wardrobe item for Lucia or Jason.**
 
 [![Support me on Ko-fi](docs/assets/kofi.svg)](https://ko-fi.com/X6V02D3JRN)
 
-ViceFramework reads clothing packs for Lucia and Jason. An artist supplies a game-ready model and a small JSON file. The framework assigns a stable product ID, checks the fit and store references, and requests a separate shop listing, price and wardrobe entry.
+Your mesh defines the garment's shape. Export it as a rigged, game-compatible model and describe it in `wardrobe.json`. ViceFramework registers the model under its own name, assigns a stable product ID and adds a separate shop listing, price and wardrobe entry. The stock clothing stays available. A pack can contain one original design, several different shapes or optional finishes that share a mesh.
+
+**[Start with one original garment](docs/pack-format.md#your-first-original-garment)** · [Download the VISE adapter](https://vise.website/mod/viceframework-vise) · [Build the Creator Kit and standalone adapter](#build-the-zips)
 
 **0.1.0 technical preview** · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
 
@@ -42,13 +44,13 @@ plugins/
 
 An empty installation adds no items. The example manifests are authoring templates. Only install packs from authors you trust. See [compatibility, removal and troubleshooting](docs/compatibility.md).
 
-## Make a garment
+## Add your own model
 
 Open [`studio/index.html`](studio/index.html) from a local checkout or the extracted Creator Kit. No server, login or game installation is needed for the editor.
 
-- Choose a character, a shop preset and a stock template from the correct clothing layer.
-- Enter the model key. Pack Studio lists the exact filenames your exporter needs to write.
-- Choose **Variant** to reuse a cut. Give it a new item key, finish, price and a compatible material kit. The two products can share all three model files.
+- Choose **Original model** and a character, shop preset and stock template for the intended clothing layer. The template supplies fit rules and default surface data. Your exported mesh supplies the silhouette.
+- Pick a unique model key for each new shape. Pack Studio lists the exact filenames to use. Supply the base, `+hi` and `+lo` levels for each model.
+- For a second design, choose **Add item** and give it a different model key. To offer another finish of the same cut, choose **Variant** and use a compatible material kit.
 - Export `wardrobe.json`. Validate it alongside your assets and create a ZIP for players.
 
 ```powershell
