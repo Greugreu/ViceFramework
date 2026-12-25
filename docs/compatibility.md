@@ -1,6 +1,6 @@
 # Compatibility and recovery
 
-ViceFramework 0.1.0 is a **single-player technical preview** targeting the Windows x64 game build `1.0.2.1`. The adapters, simulated store and packaging are tested offline. Live timing, rendering and purchase persistence are open tests. Use a disposable save copy for first runs.
+ViceFramework 0.1.1 is a **single-player technical preview** targeting the Windows x64 game build `1.0.2.1`. The adapters, simulated store and packaging are tested offline. Live timing, rendering and purchase persistence are open tests. Use a disposable save copy for first runs.
 
 ## Loader combinations
 
@@ -15,6 +15,12 @@ ViceFramework 0.1.0 is a **single-player technical preview** targeting the Windo
 The standalone loader yields to an active VISE core or ASI. It also checks for `vise_core.dll` and `xinput1_4.dll` together at the VODKA root, since the VISE proxy may start later. If that pair is present, install the ASI. A second adapter cannot claim the same process's registration marker. Close the game completely before switching builds.
 
 Both adapters look in `plugins/ViceFramework/packs/`. The folder name is a data convention even on a standalone installation. Never put a model pack into `mods` or the framework DLL into `plugins`.
+
+### VISE startup and updates
+
+Version 0.1.1 fixes a startup issue with [VISE's plugin loader](https://github.com/letilav0/VISE/blob/v0.9.10/core/src/offline_plugin_manager.cpp). When VISE starts an ASI from `plugins/.vise-hot/` or `packages/<id>/plugins/`, VF uses the shared `plugins/ViceFramework/packs/` folder and the root preload file. It checks which copies of ShopStock, SarongMaxi and Modmee are loaded at startup. A leftover file alone does not activate a companion.
+
+Close the game before updating VF, a companion or any pack. Leave `vise_item_preload.txt` and your artist packs in place. Pack discovery runs at startup. Never install packs into `.vise-hot`. If a manager omits the empty `packs` folder, installing a pack with the standard layout creates it.
 
 ## How a product is registered
 
@@ -40,7 +46,7 @@ The underlying SDK references include [native wardrobe and store operations](htt
 
 ## Other mods
 
-- **Modmee** · The VISE integration reads the [Garment Studio library](https://github.com/Modmee/modmee-character-editor/blob/v0.42.8/source/src/garment_studio/gs_library.hpp) and waits for the selected resident kit. [Modmee's own wardrobe grants](https://github.com/Modmee/modmee-character-editor/blob/v0.42.8/README.md#L1324-L1328) must be disabled to avoid competing ownership. No library entries are created, edited or redistributed.
+- **Modmee** · The VISE integration reads the [Garment Studio library](https://github.com/Modmee/modmee-character-editor/blob/v0.43.0/source/src/garment_studio/gs_library.hpp) and waits for the selected resident kit. Keep [Modmee's own wardrobe grants](https://github.com/Modmee/modmee-character-editor/blob/v0.43.0/README.md#L1361-L1362) disabled to avoid competing ownership. No library entries are created, edited or redistributed.
 - **ShopStock** · With `ShopStock.asi` present the VISE adapter waits for its stock additions before publishing. An incompatible version that changes those signals can leave products waiting.
 - **SarongMaxi** · The separate `SarongMaxi.asi` expects exclusive ownership of the Lucia De’Luge stock list. ViceFramework reserves its legacy product ID and withholds new items for supplier `0059FB7F` while that plugin is loaded. Other suppliers can still register.
 - **VFS and catalog replacements** · A changed streaming entry point, including an incompatible VFS hook, blocks direct models. No callback chaining is attempted. Avoid competing edits to the same item, shop or wardrobe list. There is no hot reload.

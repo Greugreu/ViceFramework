@@ -9,8 +9,7 @@ namespace vf::win {
 inline fs::path dataPlugins(fs::path dir) {
     if (!_wcsicmp(dir.filename().c_str(), L".vise-hot")) return dir.parent_path();
     const auto packages = dir.parent_path().parent_path();
-    if (!_wcsicmp(dir.filename().c_str(), L"plugins") &&
-        !_wcsicmp(packages.filename().c_str(), L"packages"))
+    if (!_wcsicmp(dir.filename().c_str(), L"plugins") && !_wcsicmp(packages.filename().c_str(), L"packages"))
         return packages.parent_path() / "plugins";
     return dir;
 }
@@ -37,8 +36,7 @@ inline Dependencies loadedCompanions(const fs::path& plugins) {
         if (_wcsicmp(file.extension().c_str(), L".asi")) continue;
         const auto name = file.stem().wstring();
         const auto dot = name.find(L'.');
-        if (dot == name.npos || !watchedGeneration(std::wstring_view(name).substr(dot + 1), suffix))
-            continue;
+        if (dot == name.npos || !watchedGeneration(std::wstring_view(name).substr(dot + 1), suffix)) continue;
         const auto stem = name.substr(0, dot);
         bool* flag = nullptr;
         if (!_wcsicmp(stem.c_str(), L"ShopStock")) flag = &result.waitForStock;

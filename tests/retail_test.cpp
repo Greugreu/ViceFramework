@@ -387,6 +387,7 @@ void plugin(const fs::path& path) {
     bad.abi_minor = 0;
     CHECK(init(&bad, &info) == VISE_ERR_ABI_MISMATCH);
     CHECK(init(&s.api, &info) == VISE_OK);
+    CHECK(info.version.data && std::string_view(info.version.data, info.version.len) == vf::version);
     CHECK(init(&s.api, &info) == VISE_ERR_ALREADY_REGISTERED && s.turn);
     s.turn(nullptr, 0);
     CHECK(s.inserts() == 0 && !s.preloads() && !s.unknown);

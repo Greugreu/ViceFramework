@@ -52,7 +52,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     if (!info || !service(api) || !api->invoke_native) return VISE_ERR_ABI_MISMATCH;
     if (bridge.api || !owner.claim()) return VISE_ERR_ALREADY_REGISTERED;
     *info = {sizeof *info,          VISE_ABI_MAJOR, VISE_ABI_MINOR,
-             view("ViceFramework"), view("0.1.0"),  view("ViceFramework")};
+             view("ViceFramework"), view(version),  view("ViceFramework")};
     bridge.api = api;
     auto r = api->register_tick(api->ctx, onTick, nullptr, &bridge.tick);
     if (r != VISE_OK) {

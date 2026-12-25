@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 cmake_minimum_required(VERSION 3.20)
-project(ViceFramework VERSION 0.1.0 LANGUAGES C CXX)
+project(ViceFramework VERSION 0.1.1 LANGUAGES C CXX)
 include(CTest)
 option(VF_STANDALONE "Build the native Windows VODKA mod with private item services" OFF)
 option(VF_PLUGIN "Build the VISE adapter on 64-bit Windows" OFF)

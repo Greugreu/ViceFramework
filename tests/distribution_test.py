@@ -54,7 +54,11 @@ def interfaces(data):
 
 
 def main():
-    build = Path(sys.argv[1]).resolve().parent
+    cli = Path(sys.argv[1]).resolve()
+    build = cli.parent
+    version = subprocess.check_output([cli, "--help"]).splitlines()[0].decode().split()[1]
+    assert f"ViceFramework · {version} preview" in (ROOT / "studio/index.html").read_text(encoding="utf-8")
+    assert f"**{version} technical preview**" in (ROOT / "README.md").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="vf-dist-") as directory:
         root = Path(directory)
         outputs = []
@@ -73,6 +77,7 @@ def main():
         source_names = (ROOT / "tools/source-files.txt").read_text(encoding="utf-8").splitlines()
         for record in records:
             checksum, archive = record.split("  ")
+            assert archive.startswith(f"ViceFramework-{version}-")
             assert checksum == hashlib.sha256(outputs[0][archive]).hexdigest()
             with zipfile.ZipFile(root / "one" / archive) as package:
                 assert not package.testzip()

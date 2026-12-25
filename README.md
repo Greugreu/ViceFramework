@@ -8,7 +8,9 @@ Your mesh defines the garment's shape. Export it as a rigged, game-compatible mo
 
 **[Start with one original garment](docs/pack-format.md#your-first-original-garment)** · [Download the VISE adapter](https://vise.website/mod/viceframework-vise) · [Build the Creator Kit and standalone adapter](#build-the-zips)
 
-**0.1.0 technical preview** · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
+**0.1.1 technical preview** · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
+
+**Upgrading from 0.1.0** · With the game closed, update the VISE adapter in place. VF now finds the shared pack folder when VISE launches a watched copy or a packaged plugin. Keep your packs and preload file. Product IDs and the v1 pack format are unchanged.
 
 The adapters and registration logic have been tested with synthetic fixtures. A live purchase, actual garment rendering and save restoration still need an in-game test with an artist's export. Back up your save before trying the preview.
 
@@ -58,7 +60,7 @@ Open [`studio/index.html`](studio/index.html) from a local checkout or the extra
 .\ViceFramework.exe pack .\atelier.tidal .\atelier.tidal.zip
 ```
 
-![Pack Studio showing two finishes for one model, a shop preset and the expected pack files](docs/assets/studio.png)
+![Pack Studio showing the original Flight Jacket example, its Nola listing and the three required ZDD files](docs/assets/studio.png)
 
 Pack Studio edits item definitions and previews the label. Export and rig the mesh in your own tools. The direct model path accepts loose B1 ZDDs. A `.blend`, FBX or GLB file needs a separate export step. Modmee users can instead reference an existing, loaded Garment Studio entry.
 
@@ -80,6 +82,10 @@ Choose a new or empty destination for packaging. The script creates the Creator 
 For a single adapter, leave the other option off in a fresh build directory. The VISE adapter uses headers included in the repository. The standalone build fetches a [pinned VISE source ZIP](https://codeload.github.com/letilav0/VISE/zip/331c34c436040ece900668ce9da5e3d89cd6210f) at configure time and checks its SHA-256 against [the dependency lock](vendor/versions.json). For an offline build, pass `-DVF_VISE_ARCHIVE=path/to/VISE.zip` with that exact archive. Neither adapter downloads code at runtime.
 
 For the portable C++20 library and validator, build with both adapter options off. See [testing](docs/testing.md) for standalone-only, VISE-only and portable builds.
+
+## Contributing
+
+Use `develop` for integration and branch from it as `feature/<name>`. Prepare a release on `release/<version>` from `develop`. For a fix to a published build, start `hotfix/<version>` from `main`. Run the [test matrix](docs/testing.md) before merging a release or hotfix into `main`, tag the release `v<version>` and merge the fix back into `develop`. Use the tagged source to reproduce a published version.
 
 ## License
 

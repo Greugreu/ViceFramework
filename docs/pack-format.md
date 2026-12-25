@@ -150,13 +150,13 @@ The validator checks file structure, lengths and names. It cannot certify riggin
 
 [Library example](../examples/example.imports/wardrobe.json) · VISE adapter with Modmee
 
-1. Import and save the garment in [Modmee Garment Studio](https://github.com/Modmee/modmee-character-editor/blob/v0.42.8/GARMENT-STUDIO.md).
+1. Import and save the garment in [Modmee Garment Studio](https://github.com/Modmee/modmee-character-editor/blob/v0.43.0/GARMENT-STUDIO.md).
 2. Keep Modmee's independent `game_wardrobe` grant disabled for this integration. The adapter checks `plugins/modmee.ini` without changing it.
 3. Run `ViceFramework.exe modmee .\plugins`. Choose the saved entry ID, matching actor and exact `plain` or `picture` appearance.
 4. Use a source such as `{"type":"modmee","entry":"harbor-cafef00d","appearance":"picture"}`. Run `ViceFramework.exe inspect .\example.imports .\plugins` to check the local library. Without the last argument the CLI reports the dependency as unchecked.
 5. The selected kit must be resident in Modmee during registration. A saved entry on disk alone is insufficient. A missing picture variant never falls back to plain.
 
-The integration targets the 0.42.8 library layout. It checks the entry, actor, kit identity, model declarations, file metadata and digest format. Modmee remains responsible for validating the complete imported content. Library files stay with their owner. A pack that references a Modmee entry requires that exact entry on the player's machine.
+The [0.42.8](https://github.com/Modmee/modmee-character-editor/blob/v0.42.8/source/src/garment_studio/gs_library.hpp) and [0.43.0](https://github.com/Modmee/modmee-character-editor/blob/v0.43.0/source/src/garment_studio/gs_library.hpp) library definitions match. VF checks the entry, actor, kit identity, model declarations, file metadata and digest format. Modmee remains responsible for validating the complete imported content. Library files stay with their owner. A pack that references a Modmee entry requires that exact entry on the player's machine.
 
 ## Sharing your work
 
