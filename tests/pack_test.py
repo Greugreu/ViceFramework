@@ -61,8 +61,35 @@ def check_licensing():
         assert "MPL-2.0" in (ROOT / name).read_text(encoding="utf-8")
 
 
+def original_garment():
+    # A single artist mesh with no kit or material donor. Fill the three
+    # levels only in a temporary directory, never in the distributed example.
+    sample = ROOT / "examples" / "example.original"
+    assert "missing" in run("inspect", sample, expected=1)
+    with tempfile.TemporaryDirectory(prefix="vf-original-") as temp:
+        pack = Path(temp) / sample.name
+        models = pack / "models"
+        models.mkdir(parents=True)
+        manifest = (sample / "wardrobe.json").read_bytes()
+        (pack / "wardrobe.json").write_bytes(manifest)
+        stem = "vf_example_original_flight"
+        contents = {"wardrobe.json": manifest}
+        for level in ("", "+hi", "+lo"):
+            name = stem + level + ".zdd"
+            data = fixture(stem)
+            (models / name).write_bytes(data)
+            contents["models/" + name] = data
+        assert "35F24BF1" in run("inspect", pack)
+        archive = Path(temp) / "original.zip"
+        run("pack", pack, archive)
+        prefix = "plugins/ViceFramework/packs/example.original/"
+        with zipfile.ZipFile(archive) as z:
+            assert {k: z.read(k) for k in z.namelist()} == {prefix + k: v for k, v in contents.items()}
+
+
 def main():
     check_licensing()
+    original_garment()
     vendor = ROOT / "vendor"
     pins = json.loads((vendor / "versions.json").read_text(encoding="utf-8"))
     for rel, expected in pins["sha256"].items():

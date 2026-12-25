@@ -11,7 +11,7 @@ const root = path.join(__dirname,'..','examples');
 const cli = process.argv[2];
 const examples = fs.readdirSync(root).filter(n=>n.startsWith('example.'));
 assert.equal(api.id('sample.dunes','cape'),'B91A826D');
-assert.equal(examples.length,4);
+assert.ok(examples.includes('example.original'));
 for(const name of examples) {
   const raw = fs.readFileSync(path.join(root,name,'wardrobe.json'),'utf8');
   const p = api.read(raw);
@@ -21,6 +21,16 @@ for(const name of examples) {
     assert.equal(api.id(p.namespace,x.id),id);
   }
   if(name==='example.tailor')assert.equal(api.files(p).length,13);
+  if(name==='example.original'){
+    const [item]=p.items;
+    assert.equal(p.items.length,1);
+    assert.deepEqual(item.source,{type:'model',fits:{all:'flight'}});
+    assert.equal(api.id(p.namespace,item.id),'35F24BF1');
+    assert.equal(api.files(p).length,4);
+    assert.ok(globalThis.ViceRacks.some(([actor,,,supplier,rack,anchor])=>
+      actor===item.actor && item.template===anchor && supplier===item.shop.supplier &&
+      rack===item.shop.rack && anchor===item.shop.anchor));
+  }
 }
 for (const [actor,shop,category,supplier,rack,anchor] of globalThis.ViceRacks){
   const p=api.create(),x=p.items[0];

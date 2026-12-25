@@ -13,6 +13,7 @@ docs/pack-format.md
 docs/testing.md
 examples/example.finishes/wardrobe.json
 examples/example.imports/wardrobe.json
+examples/example.original/wardrobe.json
 examples/example.resident/wardrobe.json
 examples/example.tailor/wardrobe.json
 include/viceframework.hpp
@@ -30,6 +31,7 @@ src/win/native.cpp
 src/win/native_api.hpp
 src/win/ownership.hpp
 src/win/plugin.cpp
+src/win/plugin_paths.hpp
 src/win/preload.hpp
 src/win/preload_policy.hpp
 src/win/routing.hpp

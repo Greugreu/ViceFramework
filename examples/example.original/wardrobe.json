@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "namespace": "example.original",
+  "author": "Example Workshop",
+  "items": [
+    {
+      "id": "flight",
+      "actor": "jason",
+      "name": "Flight Jacket",
+      "finish": "Olive",
+      "template": "2520B585",
+      "price": 480,
+      "shop": {
+        "supplier": "CF8E24BD",
+        "rack": "57719501",
+        "anchor": "2520B585"
+      },
+      "source": {
+        "type": "model",
+        "fits": {
+          "all": "flight"
+        }
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
-// ViceFramework 0.1.0, host-independent authoring and registration API.
+// ViceFramework host-independent authoring and registration API.
 // A host owns the runtime handles. A pack never supplies pointers or executable code.
 #include <cstdint>
 #include <filesystem>
@@ -22,7 +22,7 @@ namespace vf {
 namespace fs = std::filesystem;
 using Id = std::uint32_t;
 using Resource = std::uint64_t;
-inline constexpr auto version = "0.1.0";
+inline constexpr char version[] = "0.1.1";
 inline constexpr size_t maxItems = 64, maxPacks = 64, maxPerPack = 24, maxFits = 32;
 inline constexpr std::string_view schemaName = "wardrobe.json";
 inline constexpr Id normalFit = 0x44e21c90u;
