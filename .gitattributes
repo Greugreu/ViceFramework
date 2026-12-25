@@ -1,0 +1,3 @@
+* text=auto eol=lf
+vendor/** -text
+*.svg text eol=lf

@@ -1,0 +1,14 @@
+{
+  "VISE": "331c34c436040ece900668ce9da5e3d89cd6210f",
+  "yyjson": "6447536015f3d600f3d65323b10976103b337ca7",
+  "sha256": {
+    "vise/LICENSE": "7d03172fe49e3f60466badac47b3ddf015c3b3c5bca7afbdf55921f21c030c3d",
+    "vise/vise.h": "d19f491571f5495ebacb2284e8947f0008629cfe001479e794f94f2c0b365d24",
+    "vise/vise/game_ui.hpp": "4f328a8a3c772c365521928b19d7f5ccf1fd6d7e16fd9ae76b140a77c9f84850",
+    "vise/title_tls_decode.hpp": "70eff8aae954fb4da0d308107092a2db372fdf7097905bb302c919b39c362fa4",
+    "yyjson/LICENSE": "45e384d3d52c73cba3a64d6e6c25d47cd738cd8a55c30629e3201046eda62947",
+    "yyjson/yyjson.c": "d2d58ef0a3b2267862dc363832c4f3185fd375aea933d5d3419d1a940d6ece2e",
+    "yyjson/yyjson.h": "ef803cda5c06b8962face6dfa39c3284b3bcf3e73f4d7317664690cc779679ca",
+    "vise/addon.hpp": "cfee2958499fa4d1089b9f225c34d7e5228773f044a0ee378939df8a199249ee"
+  }
+}

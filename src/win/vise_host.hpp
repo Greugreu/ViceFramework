@@ -1,0 +1,238 @@
+#pragma once
+#include "engine.hpp"
+#include "changes.hpp"
+#include "garment.hpp"
+#include "preload.hpp"
+#include <initializer_list>
+namespace vf::win {
+constexpr Q itemAdd=0x5649534549494144ull,priceSet=0x5649534549435354ull;
+constexpr Q setLike=0x564953455341444cull,preload=0x5649534549505245ull;
+// Use the existing VISE Game UI service, which also owns ShopStock's text.
+// The bridge issues a session-specific key that cannot replace game text.
+struct Finish{
+    vise_gameui_api_v1 ui{};
+    U key=0;
+    template<class Engine> bool acquire(Engine& game,const std::string& text)noexcept{
+        if(key)return true;
+        if(!game.gameUI(ui)||ui.size<offsetof(vise_gameui_api_v1,text_key_release)+sizeof(ui.text_key_release)||
+           ui.version!=VISE_GAMEUI_API_VERSION||!ui.available||!ui.ctx||!ui.text_key||!ui.text_key_release)return false;
+        U k=0;
+        if(ui.text_key(ui.ctx,text.c_str(),&k)!=VISE_OK||!k)return false;
+        key=k;return true;
+    }
+    void release()noexcept{if(key){ui.text_key_release(ui.ctx,key);key=0;}}
+};
+constexpr Q kitLoaded=0x56495345534b4954ull,kitLayer=0xdd880d8f2b9452e2ull,sourceCheck=0xd790c2f4b1f419c5ull;
+constexpr int failure=-999;
+inline int answer(const Bridge& h,Q key,std::initializer_list<Q> args)noexcept{
+    vise_native_ctx_v1 call{};
+    if(!h.api||!h.api->invoke_native||args.size()>VISE_NATIVE_MAX_ARGS)return failure;
+    call.size=sizeof call;
+    for(const Q v:args)call.args[call.arg_count++]=v;
+    if(h.api->invoke_native(h.api->ctx,key,&call)!=VISE_OK||!call.return_count)return failure;
+    return static_cast<int32_t>(U(call.returns[0]));
+}
+inline int source(const Bridge& h,U key,U rule,U node=0)noexcept{
+    const int v=answer(h,sourceCheck,{key,0,rule,node,0});
+    return v==failure?failure:(v!=0?1:0);
+}
+
+constexpr Q priceClear=0x564953454943434cull;
+constexpr U swimwear=0x0059fb7f;
+inline U stockPrice(P base,U id)noexcept{
+    if(U primary=cash(base,id))return primary;
+    return cash(base,id,0x48);
+}
+inline bool bound(P m,U id)noexcept{
+    auto p=row(m+0x58,104,id);
+    return p&&peek<U>(p+48)==id;
+}
+inline U layerOf(const Bridge& h,U key)noexcept{
+    if(!key||answer(h,kitLoaded,{key})!=1)return 0;
+    int v=answer(h,kitLayer,{key});
+    return v==failure||v==-1?0:U(v);
+}
+struct Dependencies {
+    bool waitForStock=false,standaloneSwimwear=false,modmee=false;
+};
+template<class Engine> class StoreHost final:public Host {
+    const Bridge& h_;
+    Engine& game_;
+    const Pack& pack_;
+    const fs::path& plugins_;
+    Models& models_;
+    Stream& stream_;
+    Dependencies deps_;
+    U external_=0;
+    bool externalRead_=false,priced_=false,listed_=false;
+    Garment garment_;
+    Change<8> supplier_;
+    Change<24> shop_,home_;
+    Finish title_,finish_;
+    Labels labels_;
+    P db_=0,manager_=0;
+    U originalPrice_=0,anchorPrice_=0,qualifiers_=0;
+    int unfiltered_=failure;
+    unsigned confirmations_=0;
+    fs::path mapping()const{return plugins_.parent_path()/"vise_item_preload.txt";}
+    bool sameDb()const noexcept{
+        return db_&&manager_&&db_==peek<P>(h_.base+shopRva)&&manager_==peek<P>(h_.base+items);
+    }
+    bool bindings(const Item& x)const noexcept{
+        return bound(manager_,x.base)&&bound(manager_,x.sale.anchor)&&!row(manager_+0x58,104,x.sku);
+    }
+    bool originalPrices(const Item& x)const noexcept{
+        return originalPrice_&&anchorPrice_&&stockPrice(h_.base,x.base)==originalPrice_&&
+               stockPrice(h_.base,x.sale.anchor)==anchorPrice_;
+    }
+    bool garmentOk(const Item& x)const noexcept{
+        Book b{};
+        return garment_.id()==x.sku&&b.refresh(h_.base)&&garment_.correct(b)&&garment_.sourceAlive(b)
+          &&b.same(h_.base)&&layerOf(h_,x.sku)==garment_.layer()
+          &&(!external_||layerOf(h_,external_)==garment_.layer());
+    }
+    bool route(const Item& x)const noexcept{
+        return source(h_,x.sku,x.sale.supplier)==1&&source(h_,x.sale.anchor,x.sale.supplier)==1&&
+            source(h_,x.sku,0)==unfiltered_&&cash(h_.base,x.sku)==x.sale.price;
+    }
+    bool stockReady()const noexcept{
+        if(!deps_.waitForStock)return true;
+        // ShopStock replaces its store lists as a group. Wait for one of
+        // its known swimwear additions before taking any shop snapshot.
+        const P list=row(db_+0x30,40,swimwear);
+        Span s{};
+        if(!list||!span(list+8,s,4096))return false;
+        for(U j=0;j<s.count;j++){
+            U id=peek<U>(s.list+j*sizeof(Pair));
+            if(id==0xaa0bc8d2||id==0xcc8f05f5||id==0xb5f9e088)return true;
+        }
+        return false;
+    }
+    void resolveExternal(const Item& x){
+        if(externalRead_)return;
+        if(x.source==Source::modmee){
+            need(deps_.modmee,"Modmee is not loaded");
+            external_=readModmee(plugins_,x).key;
+            for(const auto& item:pack_.items)need(item.sku!=external_,"Modmee key overlaps this pack");
+        }else external_=x.donor;
+        externalRead_=true;
+    }
+    void preloadVerified(const Item& x){
+        auto path=mapping();
+        auto before=Preload::read(path);
+        if(before.check(x))return;
+        need(answer(h_,preload,{x.sku,x.base})==1,"VISE could not persist the item mapping");
+        before.mapped.emplace(x.sku,x.base);
+        need(Preload::read(path)==before,"VISE preload readback mismatch");
+    }
+public:
+    StoreHost(const Bridge& h,Engine& game,const Pack& pack,const fs::path& plugins,Models& models,
+              Stream& stream,Dependencies deps)
+        :h_(h),game_(game),pack_(pack),plugins_(plugins),models_(models),stream_(stream),deps_(deps){}
+    Verdict stage(const Item& x)override{
+        need(h_.base&&game_.base==h_.base&&x.pack==pack_.id,"unexpected host or pack identity");
+        if(deps_.standaloneSwimwear&&x.sale.supplier==swimwear)
+            return Verdict::fail("standalone SarongMaxi owns this supplier in this session");
+        resolveExternal(x);
+        const auto m=peek<P>(h_.base+items);
+        if(!m||!bound(m,x.base)||!bound(m,x.sale.anchor))return Verdict::later("waiting for template and shop anchor");
+        need(!row(m+0x58,104,x.sku),"item ID already belongs to the game");
+        if(!garment_.id()){
+            const U layer=layerOf(h_,x.base);
+            if(!layer||!layerOf(h_,x.sale.anchor))return Verdict::later("waiting for clothing layers");
+            need(layerOf(h_,x.sale.anchor)==layer,"template and shop anchor use different clothing layers");
+            if(external_){
+                auto extLayer=layerOf(h_,external_);
+                if(!extLayer)return Verdict::later("waiting for resident kit "+code(external_));
+                need(layer==extLayer,"source and template use different clothing layers");
+            }
+            Book b{};
+            if(!b.refresh(h_.base))return Verdict::later("waiting for the clothing catalog");
+            const auto mapped=Preload::read(mapping()).check(x);
+            need(mapped||!row(m+0x110,48,x.sku),"existing UI record for new ID");
+            need(!row(peek<P>(h_.base+funds)+0x30,40,x.sku)&&!row(peek<P>(h_.base+funds)+0x48,40,x.sku),
+                 "existing price for new ID");
+            need(game_.verified(),"unsupported game build or modified clothing service");
+            garment_.create(game_,b,x,layer,external_,pack_,models_,stream_);
+        }
+        const P db=peek<P>(h_.base+shopRva);
+        if(!db||!row(m+0x110,48,x.base)||!row(m+0x110,48,x.sale.anchor))
+            return Verdict::later("waiting for the shop and labels");
+        if(db_!=db||manager_!=m){db_=db;manager_=m;confirmations_=0;}
+        if(!stockReady()||source(h_,x.sale.anchor,x.sale.supplier)!=1)
+            return Verdict::later("waiting for the retailer to carry the anchor item");
+        if(++confirmations_<2)return Verdict::later("confirming the shop catalog");
+        Racks original(x); Listings existing(x); Supply supply(x); Words words{};
+        need(garmentOk(x)&&bindings(x),"kit or binding changed before registration");
+        need(original.scan(db_)&&original.empty(),"wrong actor, rack, or ambiguous wardrobe placement");
+        if(x.donor&&row(m+0x58,104,x.donor))need(original.donorForActor,"stock donor does not belong to this actor");
+        need(existing.scan(db_)&&existing.exact(0)&&supply.check(db_)&&source(h_,x.sku,x.sale.supplier)==0,
+             "existing sale or unsupported supplier rule");
+        need(words.fetch(manager_,x.base),"template has no separate title and finish");
+        originalPrice_=stockPrice(h_.base,x.base);
+        anchorPrice_=stockPrice(h_.base,x.sale.anchor);
+        if(!originalPrice_||!anchorPrice_)return Verdict::later("waiting for cash price data");
+        const auto costTable=peek<P>(h_.base+funds);
+        need(!row(costTable+0x30,40,x.sku)&&!row(costTable+0x48,40,x.sku),"existing cost record");
+        unfiltered_=source(h_,x.sku,0);
+        need(unfiltered_==0||(unfiltered_==1&&source(h_,x.sale.anchor,0)==1),"ambiguous unfiltered shop query");
+        Preload::read(mapping()).check(x);
+        need(title_.acquire(game_,x.name)&&finish_.acquire(game_,x.finish)&&title_.key!=finish_.key,
+             "VISE Game UI could not reserve two text keys");
+        need(answer(h_,itemAdd,{x.sku,x.base})==1&&bindings(x)&&garmentOk(x),"VISE item registration declined");
+        const int price=answer(h_,priceSet,{x.sku,x.sale.price,x.base});
+        priced_=price==1||price==2;
+        need(priced_,"VISE price declined");
+        return Verdict::ok();
+    }
+    Verdict publish(const Item& x)override{
+        need(sameDb()&&bindings(x),"catalog changed before listing");
+        if(!row(manager_+0x110,48,x.sku)||!cash(h_.base,x.sku))return Verdict::later("waiting for VISE UI and price flush");
+        need(cash(h_.base,x.sku)==x.sale.price&&originalPrices(x),"price readback mismatch");
+        need(labels_.assign(manager_,x,external_,title_.key,finish_.key),"new labels are shared or changed");
+        Racks before(x);Supply s(x);Listings existing(x);
+        need(s.check(db_)&&before.scan(db_)&&before.empty()&&existing.scan(db_)&&existing.exact(0)&&garmentOk(x),
+             "sale preflight changed");
+        need(shop_.remember(before.retail,x.sku)&&home_.remember(before.home,x.sku)&&
+             supplier_.remember(s.header,x.sku,s.extra),"unable to preserve the existing lists");
+        const U count=s.src.count+s.extra;
+        auto* prepared=static_cast<Pair*>(game_.allocate(count*sizeof(Pair)));
+        need(prepared&&s.unchanged(),"shop allocation failed or list changed");
+        const int added=answer(h_,setLike,{x.sku,x.sale.anchor});
+        const bool atShop=shop_.capture(),atHome=home_.capture();
+        Racks after(x);
+        need(added==2&&atShop&&atHome&&after.scan(db_)&&after.placed()&&before.retail==after.retail&&
+             before.home==after.home&&sameDb(),"VISE rack and home placement mismatch");
+        Receipt receipt{};
+        need(receipt.publish(s,prepared)&&supplier_.capture(),"could not publish verified supply");
+        qualifiers_=s.extra;
+        Listings visible(x);
+        need(route(x)&&visible.scan(db_)&&visible.exact(qualifiers_)&&visible.checked==existing.checked&&
+             originalPrices(x)&&bindings(x),"supplier or price readback mismatch");
+        preloadVerified(x);
+        listed_=true;
+        return Verdict::ok();
+    }
+    Verdict check(const Item& x)override{
+        need(sameDb()&&bindings(x)&&garmentOk(x),"clothing catalog changed or external kit unloaded");
+        need(originalPrices(x)&&route(x),"price or supplier changed");
+        need(labels_.assign(manager_,x,external_,title_.key,finish_.key),"lost private UI labels");
+        return Verdict::ok();
+    }
+    // Never delete a preload record on unload. VISE needs it to read outfits
+    // on the next boot. Never unmap an engine resource after exposing its ID.
+    void cleanup(const Item& x,bool scriptThread)noexcept{
+        if(sameDb()){
+            const bool a=supplier_.remove(game_,scriptThread);
+            const bool b=home_.remove(game_,scriptThread);
+            const bool c=shop_.remove(game_,scriptThread);
+            if(!a||!b||!c)h_.msg("%08X catalog changed, incomplete rollback",x.sku);
+            labels_.restore(manager_,x,external_);
+            if(priced_&&scriptThread&&!listed_)answer(h_,priceClear,{x.sku});
+        }
+        finish_.release();title_.release();
+        priced_=false;
+    }
+    void withdraw(const Item& x)noexcept override{cleanup(x,true);}
+};
+} // namespace vf::win
