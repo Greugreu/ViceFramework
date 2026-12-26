@@ -6,6 +6,7 @@ LICENSE
 NOTICES.md
 README.md
 cmake/Standalone.cmake
+docs/assets/build.png
 docs/assets/kofi.svg
 docs/assets/studio.png
 docs/compatibility.md
@@ -40,10 +41,13 @@ src/win/store.hpp
 src/win/stream.hpp
 src/win/vise_host.hpp
 studio/app.js
+studio/archive.js
+studio/builder.js
 studio/format.js
 studio/index.html
 studio/racks.js
 studio/style.css
+tests/archive_test.js
 tests/core_test.cpp
 tests/distribution_test.py
 tests/fixture.hpp
@@ -51,6 +55,7 @@ tests/native_test.cpp
 tests/pack_test.py
 tests/retail_fixture.hpp
 tests/retail_test.cpp
+tests/studio_browser.py
 tests/studio_test.js
 tools/package.py
 tools/source-files.txt

@@ -4,6 +4,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const exec = require('node:child_process').execFileSync;
+const studio = path.join(__dirname,'..','studio');
+const scripts = fs.readFileSync(path.join(studio,'index.html'),'utf8');
+for (const [,file] of scripts.matchAll(/<script defer src="([^"]+)"/g))
+  exec(process.execPath,['--check',path.join(studio,file)]);
 require('../studio/format.js');
 require('../studio/racks.js');
 const api = globalThis.VicePack;

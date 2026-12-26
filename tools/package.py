@@ -14,9 +14,9 @@ VERSION = re.search(
     r"project\(ViceFramework VERSION ([0-9.]+)", (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
 ).group(1)
 PREFIX = f"ViceFramework-{VERSION}-"
-EDITOR = ("index.html", "style.css", "app.js", "format.js", "racks.js")
+EDITOR = ("index.html", "style.css", "app.js", "format.js", "racks.js", "archive.js", "builder.js")
 SAMPLES = ("example.finishes", "example.imports", "example.original", "example.resident", "example.tailor")
-GUIDES = ("pack-format.md", "compatibility.md", "testing.md", "assets/studio.png", "assets/kofi.svg")
+GUIDES = ("pack-format.md", "compatibility.md", "testing.md", "assets/studio.png", "assets/build.png", "assets/kofi.svg")
 PLUGINS = "plugins/ViceFramework/"
 SOURCE_NAME = "ViceFramework-source.zip"
 SOURCE_LIST = "tools/source-files.txt"
@@ -86,8 +86,10 @@ def creator(build, source):
         "Open studio/index.html in your browser. The editor works offline.\r\n"
         "For a new mesh, open examples/example.original/wardrobe.json in Pack Studio.\r\n"
         "Choose Original model and supply your own rigged base, +hi and +lo ZDDs.\r\n"
+        "Use Build ZIP to check the files, then Download ZIP for an installable pack.\r\n"
+        "Use Export JSON to save the manifest on its own.\r\n"
         "See docs/pack-format.md for the model requirements and naming rules.\r\n"
-        "Run ViceFramework.exe --help in a terminal for the validator and ZIP exporter.\r\n"
+        "For command-line validation and packaging, run ViceFramework.exe --help.\r\n"
         "The examples are manifest templates. No garment models are included.\r\n"
         "Install one game adapter separately when you are ready for a live test.\r\n"
     ).encode()
