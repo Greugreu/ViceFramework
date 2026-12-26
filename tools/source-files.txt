@@ -1,6 +1,7 @@
 .clang-format
 .gitattributes
 .gitignore
+CHANGELOG.md
 CMakeLists.txt
 LICENSE
 NOTICES.md

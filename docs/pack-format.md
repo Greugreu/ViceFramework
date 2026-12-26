@@ -177,7 +177,7 @@ The validator checks file structure, lengths and names. It cannot certify riggin
 
 ### Native provider
 
-**VISE 1.0.0 with a cooperating ASI** · Available in the 0.2.0 development build
+**VISE 1.0.0 with a cooperating ASI** · Available since 0.2.0
 
 Use this source when a plugin already creates the finished garment and needs to keep its purchase ID. The plugin owns the live kit, rendering and any early outfit lookup. VF handles the labels, price, shop, wardrobe and preload mapping. Only one plugin should list the item for sale.
 

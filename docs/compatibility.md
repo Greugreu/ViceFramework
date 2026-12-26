@@ -1,6 +1,6 @@
 # Compatibility and recovery
 
-This guide covers **ViceFramework 0.2.0 in development** for single-player on Windows x64, game build `1.0.2.1`. For the public download, use the [0.1.1 guide](https://github.com/Greugreu/ViceFramework/blob/v0.1.1/docs/compatibility.md). Live timing, rendering and purchase persistence are open tests. Use a disposable save copy for first runs.
+This guide covers **ViceFramework 0.2.0** for single-player on Windows x64, game build `1.0.2.1`. See the [0.1.1 guide](https://github.com/Greugreu/ViceFramework/blob/v0.1.1/docs/compatibility.md) if you are staying on the previous release. Back up your save and `vise_item_preload.txt` before an upgrade.
 
 ## Loader combinations
 

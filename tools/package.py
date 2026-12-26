@@ -62,7 +62,7 @@ def project_source():
 
 
 def notices(files, source, root=""):
-    for name in ("LICENSE", "NOTICES.md", "vendor/vise/LICENSE", "vendor/yyjson/LICENSE", "vendor/versions.json"):
+    for name in ("CHANGELOG.md", "LICENSE", "NOTICES.md", "vendor/vise/LICENSE", "vendor/yyjson/LICENSE", "vendor/versions.json"):
         files[root + name] = checked_file(ROOT / name)
     files[root + SOURCE_NAME] = source
 
@@ -81,7 +81,7 @@ def creator(build, source):
     files["ViceFramework.exe"] = binary(build / "ViceFramework.exe")
     files["START HERE.txt"] = (
         "ViceFramework " + VERSION + " | Creator Kit\r\n\r\n"
-        "ViceFramework is licensed under MPL 2.0. See LICENSE and NOTICES.md.\r\n"
+        "See CHANGELOG.md for this update. ViceFramework uses MPL 2.0. See LICENSE and NOTICES.md.\r\n"
         f"The corresponding project source is in {SOURCE_NAME} beside this file.\r\n\r\n"
         "Open studio/index.html in your browser. The editor works offline.\r\n"
         "For a new mesh, open examples/example.original/wardrobe.json in Pack Studio.\r\n"
@@ -117,7 +117,7 @@ def runtime(build, name, source):
     files[PLUGINS + "README.txt"] = (
         f"ViceFramework {VERSION} | {name} preview | Windows x64, game 1.0.2.1\r\n\r\n"
         f"{note}\r\n\r\n"
-        "ViceFramework is licensed under MPL 2.0. See LICENSE and NOTICES.md.\r\n"
+        "See CHANGELOG.md for this update. ViceFramework uses MPL 2.0. See LICENSE and NOTICES.md.\r\n"
         f"The corresponding project source is in {SOURCE_NAME} beside this file.\r\n"
         "Extract the source outside the game folder to read the build guide.\r\n\r\n"
         "Use only one adapter. Extract the ZIP at the VODKA root with the game closed.\r\n"
@@ -127,7 +127,7 @@ def runtime(build, name, source):
         "vise_item_preload.txt before testing. Do not remove packs while equipped.\r\n"
         "Before a switch, close the game and move the old adapter outside its loader folder.\r\n"
         "Keep packs and the shared preload file in place. See the compatibility guide.\r\n"
-        "https://github.com/Greugreu/ViceFramework/blob/main/docs/compatibility.md\r\n"
+        f"https://github.com/Greugreu/ViceFramework/blob/v{VERSION}/docs/compatibility.md\r\n"
     ).encode()
     return files
 
