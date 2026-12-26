@@ -2,9 +2,9 @@
 
 ## Scope
 
-The 0.2.0 development build uses synthetic fixtures for automated tests. They exercise the compiled Windows entry points and a simulated shop without starting a game, opening a real save or executing a synthetic model.
+ViceFramework 0.2.0 uses synthetic fixtures for automated tests. They exercise the compiled Windows entry points and a simulated shop without starting a game, opening a real save or executing a synthetic model.
 
-In a separate live check on VISE 1.0.0, a native provider garment appeared as an unlocked listing, supported preview and purchase, and loaded from two different save slots on separate cold starts. Garment visibility depends on the provider's rendering and outfit rules. Original creator meshes still have fixture coverage only.
+In a separate live check on VISE 1.0.0, a native provider garment appeared as an unlocked listing, supported preview and purchase, and loaded from two different save slots on separate cold starts. The final provider test loaded the purchased garment together with a second custom garment on a cold start. The player confirmed the fit while standing and walking. The provider handled the fabric and mesh adjustment. Its private assets and fitting code are excluded from VF. Direct creator exports, the standalone adapter and Modmee links have fixture coverage only.
 
 | Suite | Coverage |
 | --- | --- |

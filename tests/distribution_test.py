@@ -59,6 +59,8 @@ def main():
     version = subprocess.check_output([cli, "--help"]).splitlines()[0].decode().split()[1]
     assert f"ViceFramework · {version} preview" in (ROOT / "studio/index.html").read_text(encoding="utf-8")
     assert f"**{version} technical preview**" in (ROOT / "README.md").read_text(encoding="utf-8")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert changelog.split("## ", 1)[1].startswith(version + " ")
     with tempfile.TemporaryDirectory(prefix="vf-dist-") as directory:
         root = Path(directory)
         outputs = []
@@ -111,7 +113,7 @@ def main():
                 instructions = "README.txt" if prefix else "START HERE.txt"
                 note = package.read(prefix + instructions)
                 assert b"MPL 2.0" in note and b"ViceFramework-source.zip" in note
-                for path in ("LICENSE", "NOTICES.md"):
+                for path in ("CHANGELOG.md", "LICENSE", "NOTICES.md"):
                     assert package.read(prefix + path) == (ROOT / path).read_bytes()
                 source = package.read(prefix + "ViceFramework-source.zip")
                 source_hashes.add(hashlib.sha256(source).digest())

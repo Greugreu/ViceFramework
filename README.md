@@ -6,13 +6,17 @@
 
 Your mesh defines the garment's shape. Export it as a rigged, game-compatible model and describe it in `wardrobe.json`. ViceFramework registers the model under its own name, assigns a stable product ID and adds a separate shop listing, price and wardrobe entry. The stock clothing stays available. A pack can contain one original design, several different shapes or optional finishes that share a mesh.
 
-**[Start with one original garment](docs/pack-format.md#your-first-original-garment)** · [Download the public VISE adapter](https://vise.website/mod/viceframework-vise) · [Build the Creator Kit and adapters](#build-the-zips)
+**0.2.0 technical preview** · [Changelog](CHANGELOG.md) · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
 
-**0.2.0 technical preview** · In development · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
+### [Download ViceFramework 0.2.0](https://github.com/Greugreu/ViceFramework/releases/tag/v0.2.0)
 
-The [public preview is 0.1.1](https://github.com/Greugreu/ViceFramework/tree/v0.1.1). This branch targets VISE 1.0.0 and adds offline ZIP creation, [VISE package discovery](docs/compatibility.md#vise-startup-and-updates) and [native garment providers](docs/pack-format.md#native-provider). Build this branch to try these features. Keep your existing v1 packs, item keys and preload file when updating.
+- **[Creator Kit](https://github.com/Greugreu/ViceFramework/releases/download/v0.2.0/ViceFramework-0.2.0-CreatorKit-win64.zip)** — Check exported models and build an installable ZIP in Pack Studio. [Start with an original garment](docs/pack-format.md#your-first-original-garment).
+- **[VISE adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.2.0/ViceFramework-0.2.0-VISE-win64.zip)** — Use with VISE 1.0.0. Also listed on [VISE Mods](https://vise.website/mod/viceframework-vise).
+- **[Standalone adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.2.0/ViceFramework-0.2.0-Standalone-win64.zip)** — Use with VODKA when VISE is absent.
 
-The [test plan](docs/testing.md) separates offline fixture checks from in-game results. Rendering, purchases and cold-start restoration still need verification with a creator’s own export. Back up your save before testing.
+Install one adapter. Keep your v1 packs, item keys and preload file when updating. Each ZIP includes the matching source and changelog. [SHA-256 checksums](https://github.com/Greugreu/ViceFramework/releases/download/v0.2.0/SHA256SUMS.txt) · [Build from source](#build-the-zips)
+
+We verified a [native provider](docs/pack-format.md#native-provider) garment in game on VISE 1.0.0, from shop preview through purchase and cold startup. Direct imports of original models have [fixture coverage](docs/testing.md). Test your own export on a copy of your save to check rigging, fit and persistence.
 
 ## Pick one adapter
 
@@ -23,7 +27,7 @@ The [test plan](docs/testing.md) separates offline fixture checks from in-game r
 
 **Standalone needs neither a VISE installation nor Modmee.** It compiles selected MIT-licensed VISE services into the DLL. Both adapters share the same pack folder, product IDs and preload file. A process-wide guard blocks a second registration owner.
 
-The [Creator Kit](docs/pack-format.md) works offline. You only need the game adapter when testing a garment in the game. This repository distributes source. [Build the ZIPs](#build-the-zips) with CMake and Python.
+The [Creator Kit](docs/pack-format.md) works offline. You only need the game adapter when testing a garment in the game. You can also [build the ZIPs](#build-the-zips) with CMake and Python.
 
 ## Install a pack
 
