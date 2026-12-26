@@ -83,13 +83,17 @@ inline bool frameReady(P thread) noexcept {
 }
 struct RestorePolicy {
     std::map<U, U> products;
+    static std::string unsupported(const Item& item) {
+        if (item.source == Source::modmee) return "a Modmee library entry needs the VISE adapter and Modmee";
+        if (item.source == Source::provider) return "a native VISE provider needs the VISE adapter";
+        return {};
+    }
     void select(Library& library, const Preload& previous) {
         products.clear();
         for (auto& pack : library.packs) {
             std::erase_if(pack.items, [&](const Item& item) {
                 try {
-                    need(item.source != Source::modmee,
-                         "a Modmee library entry needs the VISE adapter and Modmee");
+                    if (auto reason = unsupported(item); !reason.empty()) throw Error(reason);
                     if (previous.check(item)) products.emplace(item.sku, item.base);
                     return false;
                 } catch (const Error& e) {

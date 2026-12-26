@@ -42,13 +42,15 @@ struct Preload {
         need(out.mapped.size() <= 64 && out.forced.size() <= 64, "VISE preload limit exceeded");
         return out;
     }
-    bool check(const Item& x) const {
-        need(!forced.count(x.sku), "another mod forces this kit on load");
+    bool check(const Item& x, bool ownKit = false) const {
+        need(!forced.count(x.sku) || (ownKit && x.source == Source::provider && mapped.count(x.sku)),
+             "another mod forces this kit on load");
         if (auto it = mapped.find(x.sku); it != mapped.end()) {
             need(it->second == x.base, "VISE already maps this ID to another template");
             return true;
         }
         need(mapped.size() < 64, "VISE preload capacity is full");
+        need(!ownKit || forced.size() < 64, "VISE KIT capacity is full");
         return false;
     }
     bool operator==(const Preload&) const = default;

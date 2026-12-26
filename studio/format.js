@@ -7,26 +7,43 @@ globalThis.VicePack = (() => {
   const hex = s => typeof s === 'string' && /^[a-f0-9]{8}$/i.test(s) && !/^(?:0{8}|f{8})$/i.test(s);
   const bytes = s => new TextEncoder().encode(s).length;
   const safe = s => typeof s === 'string' && token.test(s);
-  const title = (s,n=64) => typeof s === 'string' && s.length && bytes(s)<=n && !/(^ | $|[\u0000-\u001f\u007f])/u.test(s);
+  const title = (s,n=64) => typeof s === 'string' && s.length && bytes(s)<=n && !/(^ | $|[\u0000-\u001f\u007f\ud800-\udfff])/u.test(s);
   const namespace = s => typeof s==='string' && s.split('.').length===2 && s.split('.').every(safe);
-  function id(ns, key) {
+  const serialize = p => JSON.stringify(p,null,2)+'\n';
+  // Both resource stems and product keys are restricted to ASCII.
+  function hash(ascii) {
     let n=0;
-    for (const c of ('vf.'+ns+'.'+key).toLowerCase()) {
+    for (const c of ascii.toLowerCase()) {
       n=(n+c.charCodeAt(0))>>>0;
       n=(n+(n<<10))>>>0; n^=n>>>6;
     }
     n=(n+(n<<3))>>>0; n^=n>>>11;
     return ((n+(n<<15))>>>0).toString(16).padStart(8,'0').toUpperCase();
   }
-  function files(p) {
-    const models=new Set();
+  const id = (ns,key) => hash('vf.'+ns+'.'+key);
+  const productId = (ns,x) => x.source?.type==='provider'
+    ? (hex(x.source.kit)?x.source.kit.toUpperCase():'') : id(ns,x.id);
+  // The model stem, its base-name ID and the three detail levels come from
+  // one definition shared by the tree, checker and ZIP writer.
+  function models(p) {
+    const uses=new Map();
     for(const x of p.items) if (x.source.type==='model') {
-      for (const s of Object.values(x.source.fits)) models.add(s);
+      for (const [fit,key] of Object.entries(x.source.fits)){
+        if(!uses.has(key))uses.set(key,[]);
+        uses.get(key).push({name:x.name,finish:x.finish,fit});
+      }
     }
     const prefix='vf_'+p.namespace.replace('.','_')+'_';
-    return ['wardrobe.json', ...[...models].sort().flatMap(stem =>
-      ['','+hi','+lo'].map(level=>'models/'+prefix+stem+level+'.zdd'))];
+    return [...uses.keys()].sort().map(key=>{
+      const stem=prefix+key, id=hash(stem);
+      const files=['','+hi','+lo'].map(level=>{
+        const name=stem+level+'.zdd';
+        return {name,path:'models/'+name,stem,id,level:level||'Base'};
+      });
+      return {stem,id,files,uses:uses.get(key)};
+    });
   }
+  const files=p=>['wardrobe.json', ...models(p).flatMap(m=>m.files.map(f=>f.path))];
   const exact=(obj,keys)=>obj && typeof obj==='object' && !Array.isArray(obj) &&
     Object.keys(obj).sort().join('\0')===keys.split(' ').sort().join('\0') &&
     keys.split(' ').every(k=>Object.hasOwn(obj,k));
@@ -37,7 +54,7 @@ globalThis.VicePack = (() => {
     if(!namespace(p.namespace)) issues.push('Use creator.collection with lowercase letters, numbers and underscores.');
     if(!title(p.author,80)) issues.push('Enter an author of up to 80 UTF-8 bytes.');
     if(p.items.length<1||p.items.length>24) return [...issues,'A pack holds 1 to 24 items.'];
-    const ids=new Set(), sources=[];
+    const ids=new Set(), names=new Set(), sources=[];
     p.items.forEach((x,index)=>{
       const err=msg=>issues.push('Item '+(index+1)+' · '+msg);
       if(!exact(x,'id actor name finish template price shop source') ||
@@ -49,8 +66,10 @@ globalThis.VicePack = (() => {
       if(![x.template,...Object.values(x.shop)].every(hex))err('Use eight hexadecimal digits for each catalog ID.');
       sources.push(x.template,x.shop.anchor);
       if(safe(x.id)&&namespace(p.namespace)){
-        const key=id(p.namespace,x.id);
-        if(!hex(key)||key==='CD85E7CC'||ids.has(key))err('That product ID is already in use. Change the item key.');
+        const key=productId(p.namespace,x);
+        if(names.has(x.id))err('Choose a distinct item key.');
+        names.add(x.id);
+        if(!hex(key)||key==='CD85E7CC'||ids.has(key))err('Choose a valid, distinct product ID.');
         ids.add(key);
       }
       const src=x.source;
@@ -65,6 +84,9 @@ globalThis.VicePack = (() => {
            (!keys.every(hex)||new Set(keys.map(k=>k.toUpperCase())).size!==keys.length))
           err('Enter all or a distinct ID for each fitting state.');
         if(!Object.values(src.fits).every(safe))err('Enter a lowercase model name without a path or extension.');
+      }else if(src?.type==='provider'&&exact(src,'type kit module')){
+        if(!safe(src.module))err('Enter the provider module name in lowercase, without the .asi extension.');
+        if(!hex(src.kit))err('Enter the provider’s eight-digit kit ID.');
       }else if(src?.type==='modmee'&&exact(src,'type entry appearance')){
         if(!['plain','picture'].includes(src.appearance)||typeof src.entry!=='string'||!entry.test(src.entry))
           err('Choose a Modmee entry ID and appearance.');
@@ -75,8 +97,13 @@ globalThis.VicePack = (() => {
       }else err('Check the garment source and its fields.');
     });
     if(sources.some(key=>typeof key==='string'&&ids.has(key.toUpperCase())))issues.push('A product ID overlaps a source.');
-    if(!issues.length && files(p).length>97)issues.push('Use up to 32 model sets per pack.');
-    if(bytes(JSON.stringify(p,null,2)+'\n')>65536)issues.push('The manifest is larger than 64 KiB.');
+    if(!issues.length){
+      const required=models(p);
+      if(required.length>32)issues.push('Use up to 32 model sets per pack.');
+      for(const {stem,id} of required)
+        if(!hex(id))issues.push('Reserved internal ID for '+stem+'. Change the model key.');
+    }
+    if(bytes(serialize(p))>65536)issues.push('The manifest is larger than 64 KiB.');
     return issues;
   }
   // JSON.parse alone quietly discards repeated keys. Check decoded property
@@ -113,5 +140,5 @@ globalThis.VicePack = (() => {
     p.items.push(x);
     return p.items.length-1;
   }
-  return {id,validate,read,files,create,duplicate,hex,namespace,safe};
+  return {id,productId,hash,serialize,validate,read,models,files,create,duplicate,hex,namespace,safe};
 })();

@@ -100,7 +100,6 @@ Item readItem(Value* v, Pack& pack) {
     x.id = field(v, "id", 24);
     need(safeName(x.id), "id must start with a lowercase letter and use only a-z, 0-9 and _");
     x.sku = identity(pack.id, x.id);
-    need(x.sku && x.sku != UINT32_MAX && x.sku != 0xcd85e7ccu, "reserved item ID");
     x.name = field(v, "name", 64);
     x.finish = field(v, "finish", 64);
     need(x.name != x.finish, "name and finish must differ");
@@ -146,6 +145,14 @@ Item readItem(Value* v, Pack& pack) {
         const auto choice = field(src, "appearance");
         need(choice == "plain" || choice == "picture", "appearance must be plain or picture");
         x.picture = choice == "picture";
+    } else if (t == "provider") {
+        members(src, {"type", "module", "kit"});
+        x.source = Source::provider;
+        x.provider = field(src, "module", 24);
+        need(safeName(x.provider), "expected provider module stem in lowercase without extension");
+        // The adapter must independently verify this existing product against
+        // a consenting provider before accepting a non-derived product ID.
+        x.sku = keyOf(src, "kit");
     } else if (t == "kit" || t == "restyle") {
         members(src, {"type", "kit"});
         x.source = t == "kit" ? Source::kit : Source::restyle;
@@ -153,6 +160,7 @@ Item readItem(Value* v, Pack& pack) {
         need(x.donor != x.base, "same source and template would duplicate a stock item");
     } else
         throw Error("unknown source type " + t);
+    need(x.sku && x.sku != UINT32_MAX && x.sku != 0xcd85e7ccu, "reserved item ID");
     need(x.sku != x.donor && x.sku != x.base && x.sku != x.sale.anchor, "item ID collides with its source");
     return x;
 }
@@ -204,11 +212,12 @@ Pack parse(std::string_view json, const fs::path& dir) {
     need(items && yyjson_is_arr(items) && yyjson_arr_size(items) > 0 && yyjson_arr_size(items) <= maxPerPack,
          "items must contain 1 to 24 garments");
     std::set<Id> ids;
+    std::set<std::string> keys;
     auto it = yyjson_arr_iter_with(items);
     while (auto* item = yyjson_arr_iter_next(&it)) {
         try {
             auto x = readItem(item, pack);
-            need(ids.insert(x.sku).second, "duplicate item ID " + x.id);
+            need(keys.insert(x.id).second && ids.insert(x.sku).second, "duplicate item ID " + x.id);
             pack.items.push_back(std::move(x));
         } catch (const Error& e) {
             throw Error("items[" + std::to_string(pack.items.size()) + "]: " + e.what());
@@ -224,39 +233,54 @@ Library resolve(std::vector<Pack> in) {
         return r;
     }
     std::sort(in.begin(), in.end(), [](auto& a, auto& b) { return a.id < b.id; });
-    std::map<std::string, size_t> packs, models;
-    std::map<Id, size_t> items;
-    std::map<size_t, std::vector<std::string>> bad;
-    auto conflict = [&](size_t a, size_t b, std::string why) {
-        bad[a].push_back(why + " (also " + in[b].id + ")");
-        if (a != b) bad[b].push_back(why + " (also " + in[a].id + ")");
+    std::map<std::string, size_t> namespaces, models;
+    std::map<Id, const Item*> items;
+    std::set<std::string> badPacks, badModels, badKeys;
+    auto reject = [&](const Item& x, const std::string& why) {
+        if (badKeys.insert(x.key()).second) r.errors.push_back(x.key() + ": " + why);
     };
     for (size_t i = 0; i < in.size(); ++i) {
-        auto& p = in[i];
-        auto [t, fresh] = packs.emplace(p.id, i);
-        if (!fresh) conflict(i, t->second, "duplicate namespace");
-        for (const auto& [stem, m] : p.models) {
-            auto [other, newName] = models.emplace(stem, i);
-            if (!newName) conflict(i, other->second, "duplicate model stem " + stem);
-        }
+        const auto& p = in[i];
+        if (!namespaces.emplace(p.id, i).second) badPacks.insert(p.id);
+    }
+    // A duplicated pack has no definite owner. Do not let its contents
+    // shadow a valid product in an unrelated pack.
+    for (size_t i = 0; i < in.size(); ++i) {
+        const auto& p = in[i];
+        if (badPacks.count(p.id)) continue;
+        for (const auto& [stem, m] : p.models)
+            if (!models.emplace(stem, i).second) badModels.insert(stem);
         for (const auto& x : p.items) {
-            auto [prior, newId] = items.emplace(x.sku, i);
-            if (!newId) conflict(i, prior->second, "duplicate product ID " + code(x.sku));
+            const auto [prior, newId] = items.emplace(x.sku, &x);
+            if (!newId) {
+                const auto msg = "duplicate product ID " + code(x.sku);
+                reject(x, msg + " (also " + prior->second->key() + ")");
+                reject(*prior->second, msg + " (also " + x.key() + ")");
+            }
         }
     }
-    for (size_t i = 0; i < in.size(); ++i)
-        for (const auto& x : in[i].items)
-            for (Id dep : {x.base, x.sale.anchor, x.donor})
-                if (dep && items.count(dep))
-                    conflict(i, items.at(dep), "product shadows source " + code(dep));
-    for (size_t i = 0; i < in.size(); ++i) {
-        if (bad.count(i)) {
-            for (auto& msg : bad.at(i))
-                r.errors.push_back(in[i].id + ": " + msg);
+    for (const auto& p : in) {
+        if (badPacks.count(p.id)) continue;
+        for (const auto& x : p.items) {
+            for (const auto& [state, model] : x.fits)
+                if (badModels.count(model)) reject(x, "duplicate model stem " + model);
+            for (Id dep : {x.base, x.sale.anchor, x.donor}) {
+                if (!dep || !items.count(dep)) continue;
+                const auto& other = *items.at(dep);
+                reject(x, "product shadows source " + code(dep) + " (" + other.key() + ")");
+                reject(other, "product shadows source " + code(dep) + " (" + x.key() + ")");
+            }
+        }
+    }
+    for (auto& p : in) {
+        if (badPacks.count(p.id)) {
+            r.errors.push_back(p.id + ": duplicate namespace");
             continue;
         }
-        std::sort(in[i].items.begin(), in[i].items.end(), [](auto& a, auto& b) { return a.id < b.id; });
-        r.packs.push_back(std::move(in[i]));
+        std::erase_if(p.items, [&](const Item& x) { return badKeys.count(x.key()) != 0; });
+        if (p.items.empty()) continue;
+        std::sort(p.items.begin(), p.items.end(), [](auto& a, auto& b) { return a.id < b.id; });
+        r.packs.push_back(std::move(p));
     }
     if (r.count() > maxItems) {
         r.packs.clear();

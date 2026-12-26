@@ -4,13 +4,13 @@
 #include "stream.hpp"
 #include <memory>
 namespace vf::win {
-inline Library readPacks(const Bridge& host, const fs::path& plugins) {
+inline Library readPacks(const Bridge& host, const fs::path& plugins, const SkipReason& skip = {}) {
     auto folder = plugins / "ViceFramework" / "packs";
     if (!plainDir(folder)) {
         host.msg("No ordinary ViceFramework/packs folder. Nothing loaded.");
         return {};
     }
-    return scan(folder);
+    return scanRoots({folder}, skip);
 }
 template <class Engine> struct LiveProduct {
     const Bridge& bridge;

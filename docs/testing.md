@@ -2,7 +2,9 @@
 
 ## Scope
 
-The preview uses synthetic fixtures. Tests exercise the compiled Windows entry points on safe startup and refusal paths. A simulated shop then exercises the registration code using private test data. These tests do not start a game, open a real save, execute a synthetic model or prove that a purchase survives a live restart.
+ViceFramework 0.2.0 uses synthetic fixtures for automated tests. They exercise the compiled Windows entry points and a simulated shop without starting a game, opening a real save or executing a synthetic model.
+
+In a separate live check on VISE 1.0.0, a native provider garment appeared as an unlocked listing, supported preview and purchase, and loaded from two different save slots on separate cold starts. The final provider test loaded the purchased garment together with a second custom garment on a cold start. The player confirmed the fit while standing and walking. The provider handled the fabric and mesh adjustment. Its private assets and fitting code are excluded from VF. Direct creator exports, the standalone adapter and Modmee links have fixture coverage only.
 
 | Suite | Coverage |
 | --- | --- |
@@ -10,7 +12,8 @@ The preview uses synthetic fixtures. Tests exercise the compiled Windows entry p
 | `identity` | The fixed product ID for `sample.dunes.cape` across hosts |
 | `pack` | Pinned dependency files, generated fixture resources, ZIP member allowlist, duplicate exports and deterministic bytes |
 | `studio` | All 28 shop presets, example imports, validation, variants and agreement with CLI product IDs |
-| `retail` | Synthetic catalog rows, labels, actor and layer checks, prices, independent meshes on one template, shared model variants, rollback, cold registration, late-arriving kits and VISE plugin paths |
+| `studio_export` | Browser model checks, missing and changed files, ID boundaries, cancellation, limits and byte-for-byte ZIP comparisons with the native packer |
+| `retail` | Catalog rows, labels, actor, layer, prices, independent meshes on one template, provider consent, existing kit IDs, shared stock, rollback, late kits and VISE plugin paths |
 | `standalone` | DLL startup and refusal paths, adapter ownership, text labels, private service dispatch, preload filtering and adapter switching against a simulated host |
 | `distribution` | Separate Windows packages, actual import/export tables, MPL and MIT notices, matching source archives and byte-stable reruns |
 
@@ -38,7 +41,7 @@ cmake --build build/portable
 ctest --test-dir build/portable --output-on-failure
 ```
 
-Python 3.9+ enables `pack` and, on MSVC x64, `distribution`. Node 18+ enables `studio`. Both tools are optional for compiling. Install both before configuring to exercise all seven suites in the combined Windows build. Use `ctest --test-dir build -C Release -N` to see which suites were enabled. The DLL-only configuration skips loading the ASI, and the ASI-only configuration has no native service dependency.
+Python 3.9+ enables `pack` and, on MSVC x64, `distribution`. Node 18+ enables `studio` and `studio_export`. Both tools are optional for compiling. Install both before configuring to exercise all eight suites in the combined Windows build. Use `ctest --test-dir build -C Release -N` to see which suites were enabled. The DLL-only configuration skips loading the ASI, and the ASI-only configuration has no native service dependency.
 
 ## Check a distribution
 
@@ -51,11 +54,23 @@ When adding a source file to this project, mark original code with `SPDX-License
 1. Open `studio/index.html` offline. The initial `atelier.tidal.wrap` ID must be `F0BBEACE`.
 2. Select **Variant**, change the key to `wrap_pleated`, price to `615` and material to `51D612F9`. Expect `48F90167` and only three model files.
 3. Enter a duplicated item key or duplicate fit. Export should become unavailable. Correct the duplicate, export and reopen the manifest. Check that the fitting table, price and donor survive.
-4. Open each example. Confirm that the template and actor match, that an absent model fails file validation, and that no live Modmee dependency is claimed without a plugins path.
+4. Open `example.original` and click **Build ZIP**. Check for three missing levels and internal ID `3AFBBB5A`. Select a wrong file with a matching name, then replace it with a correct export. Confirm that **Download ZIP** stays disabled until all three pass.
+5. Download the ZIP, extract it to a temporary folder, and run `ViceFramework.exe inspect` on the extracted namespace directory. Verify the current price, product ID, three model files and absence of unrelated files. Reopen the manifest to confirm that file selection resets.
+6. Open each reference-only example. Confirm the dependency list and manifest-only ZIP. Studio cannot check a live Modmee library or provider.
+7. Change a single item to [Native provider](pack-format.md#native-provider). Use `atelier` and `EBD00002`. Verify the displayed product ID, separate ASI dependency and manifest-only ZIP. Reopen the JSON and check that `inspect` reports the same ID. A module path or a `.asi` suffix must block export.
+
+For an optional automated browser run, install Python Playwright in a test environment and use an installed Edge browser. The browser context runs offline. The script creates synthetic files in temporary storage and discards the downloads. It covers the file pickers, drag and drop, correction of a bad model, shared finishes, duplicate fit IDs, screen widths and ZIP contents.
+
+```powershell
+python tests/studio_browser.py --channel msedge
+python tests/studio_browser.py --channel msedge --kit path\to\extracted\CreatorKit
+```
+
+Omit `--channel msedge` to use Playwright's own Chromium if installed. Playwright is optional for contributors. Running Pack Studio itself requires only a browser.
 
 ## Live acceptance checklist
 
-**Pending on both adapters.** Use an artist's own known-good B1 model and a backed-up test save. Record the adapter, build, pack version, product ID and result at each step. Do not mix the two adapters in one run.
+**Original mesh testing is pending on both adapters.** Use an artist's own known-good B1 model and a backed-up test save. Record the adapter, build, pack version, product ID and result at each step. Do not mix the two adapters in one run.
 
 - [ ] Boot with an empty packs folder. Confirm no items, new preload rows or startup errors.
 - [ ] Install one original garment with a clearly different silhouette from its template. Verify its `listed` line, retailer, actor, rack, labels and price. Check that the shop and wardrobe display the artist's model and still offer the unmodified stock garment.
@@ -63,8 +78,10 @@ When adding a source file to this project, mark original code with `SPDX-License
 - [ ] Preview each design, leave without buying and confirm the previous outfit, inventory and balance.
 - [ ] Buy one garment. Confirm the correct charge, ownership of that item alone, and unchanged prices and appearance for the template and neighboring clothes.
 - [ ] Check the home wardrobe, alternate fitting states, face and hair, footwear, movement, seated poses, detail transitions, lighting and any transparent surfaces.
-- [ ] Save in a separate slot. Restart fully and verify the purchased garment, stock outfit and balance. Repeat with the original garment equipped.
-- [ ] Close the game, change adapters and keep the packs and preload file. Verify the same IDs and purchases without duplicate rows. Repeat in the other direction.
+- [ ] Save in a separate slot. Exit fully, restart and inspect the first playable outfit **before** using any menu or visiting a shop. Load that same slot again from the menu and compare the garment, ownership and balance. Repeat with the original garment equipped.
+- [ ] For sources supported by both adapters, use the shared pack folder and close the game before switching adapters. Keep the preload file. Verify the same IDs and purchases without duplicate rows. Repeat in the other direction.
+- [ ] With VISE, test one shared pack and one active package on the same rack. Verify both products and the originals. On a disposable setup, test a duplicate namespace and a product ID collision. Confirm the log identifies each conflict and unrelated registrations survive.
+- [ ] With a consenting provider, confirm one listing under the existing kit ID, correct appearance, an unchanged stock neighbor and both cold and menu reloads. On a separate test copy wearing stock clothes, stop the provider and check that its listing disappears without removing unrelated items.
 - [ ] With VISE and Modmee, verify the exact active picture or plain kit. Confirm that missing or unloaded dependencies withhold the linked listing and leave unrelated garments available.
 - [ ] Equip stock clothing, save separately, close the game and move a pack outside the loader directory. Confirm a clean restart and intact unrelated purchases. Preserve rollback copies throughout.
 

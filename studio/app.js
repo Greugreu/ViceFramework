@@ -4,11 +4,12 @@
   const $ = id => document.getElementById(id);
   const api = globalThis.VicePack;
   const racks = globalThis.ViceRacks;
-  const types = {model:'Model', modmee:'Modmee', restyle:'Material', kit:'Kit'};
+  const types = {model:'Model', modmee:'Modmee', restyle:'Material', kit:'Kit', provider:'Native provider'};
   const hints = {
     model:'Use your own rigged mesh. Export base, +hi and +lo ZDDs for each new shape. The template supplies fit rules and default fabric.',
     kit:'The kit must be loaded by another provider. Use the same character and clothing layer as the template.',
     restyle:'The donor provides the material and color. The template keeps its mesh, normals and drape. Use compatible shaders. A label change alone does not change the fabric.',
+    provider:'Choose a VISE plugin that exports a ViceFramework garment table. Its existing kit ID becomes the product ID. Install the plugin separately.',
     modmee:'Use the ID shown by ViceFramework modmee. The selected kit must be active in Modmee. Picture requires the textured version.'
   };
   let pack=api.create(), index=0, dirty=false, timer;
@@ -17,6 +18,15 @@
   const val=(id,text)=>{$(id).value=text;};
   const text=(id,content)=>{$(id).textContent=content;};
   const node=(type,content)=>{const a=document.createElement(type);a.textContent=content;return a;};
+  const builder=globalThis.ViceBuilder({getPack:()=>pack,save,refresh:preview});
+  function save(blob,name){
+    const url=URL.createObjectURL(blob), link=document.createElement('a');
+    link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    dirty=false;
+    toast(name==='wardrobe.json'?'Save wardrobe.json in the '+pack.namespace+' folder.':
+      'Download started for '+name+'. Extract it at the VODKA root.');
+  }
   function toast(message){
     clearTimeout(timer);
     text('toast',message);$('toast').hidden=false;
@@ -37,7 +47,7 @@
       const all=s.type!=='model'||Object.hasOwn(s.fits,'all');
       const stem=s.type==='model'?Object.values(s.fits)[0]:x.id;
       drafts.set(x,{type:s.type,mode:all?'all':'per',rows:all?[['44E21C90',stem]]:Object.entries(s.fits),
-        stem,material:s.material||'',entry:s.entry||'',appearance:s.appearance||'plain',kit:s.kit||''});
+        stem,material:s.material||'',entry:s.entry||'',appearance:s.appearance||'plain',kit:s.kit||'',module:s.module||''});
     }
     return drafts.get(x);
   }
@@ -47,6 +57,7 @@
       x.source={type:'model',fits:d.mode==='all'?{all:d.stem}:Object.fromEntries(d.rows)};
       if(d.material)x.source.material=d.material;
     }
+    else if(d.type==='provider') x.source={type:'provider',module:d.module,kit:d.kit};
     else if(d.type==='modmee') x.source={type:'modmee',entry:d.entry,appearance:d.appearance};
     else x.source={type:d.type,kit:d.kit};
   }
@@ -115,7 +126,7 @@
   }
   function preview(){
     const x=item(), issues=validate(), selected=preset(x);
-    const id=api.namespace(pack.namespace)&&api.safe(x.id)?api.id(pack.namespace,x.id):'';
+    const id=api.namespace(pack.namespace)&&api.safe(x.id)?api.productId(pack.namespace,x):'';
     text('sku',id||'—');barcode(id);
     text('previewActor',x.actor);
     text('previewType',types[x.source.type]);
@@ -124,16 +135,19 @@
     text('previewPrice',x.price?'$'+x.price.toLocaleString('en-US'):'—');
     text('previewShop',selected?selected[1]+' / '+selected[2]:'Custom shop');
     text('shopHint',x.shop.supplier.toUpperCase()==='0059FB7F'?
-      'This retailer is skipped when the standalone SarongMaxi plugin controls its stock.':
+      'De’Luge supports shared stock. Older exclusive versions of SarongMaxi still block this retailer.':
       'Changing the shop preset also sets its stock template. Edit the template afterward for a different cut.');
-    text('status',issues.length?issues[0]+(issues.length>1?' (+'+(issues.length-1)+' more)':''):
-      'Manifest ready. Check files and dependencies with the validator.');
-    $('status').classList.toggle('bad',issues.length>0);
-    $('download').disabled=issues.length>0;
+    const files=api.files(pack);
+    const status=issues.length?{text:issues[0]+(issues.length>1?' (+'+(issues.length-1)+' more)':''),bad:true}:
+      builder.summary(pack);
+    text('status',status.text);
+    $('status').classList.toggle('bad',!!status.bad);
+    $('checkModels').hidden=files.length===1;
+    $('download').disabled=$('buildZip').disabled=$('checkModels').disabled=issues.length>0;
     text('json',JSON.stringify(pack,null,2));
     const tree=$('files');
     tree.replaceChildren(node('strong',(pack.namespace||'collection')+'/'));
-    for (const f of api.files(pack))tree.append(node('div',f));
+    for (const f of files)tree.append(node('div',f));
   }
   function changed(){
     dirty=true;
@@ -163,10 +177,11 @@
   }
   function source(){
     const d=draft(item());
-    for(const key of ['type','mode','stem','material','kit','entry','appearance'])val(key,d[key]);
+    for(const key of ['type','mode','stem','material','kit','module','entry','appearance'])val(key,d[key]);
     $('model').hidden=d.type!=='model';
     $('modmee').hidden=d.type!=='modmee';
-    $('kitLabel').hidden=!['kit','restyle'].includes(d.type);
+    $('kitLabel').hidden=!['kit','restyle','provider'].includes(d.type);
+    $('providerLabel').hidden=d.type!=='provider';
     $('stemLabel').hidden=d.mode!=='all';
     $('fitList').hidden=d.mode==='all';
     text('sourceHint',hints[d.type]);rows();
@@ -195,7 +210,7 @@
       changed();
     };
   }
-  for(const field of ['type','mode','stem','material','kit','entry','appearance']){
+  for(const field of ['type','mode','stem','material','kit','module','entry','appearance']){
     $(field).oninput=()=>{
       const d=draft(item());
       d[field]=['kit','material'].includes(field)?$(field).value.toUpperCase():$(field).value;
@@ -243,16 +258,13 @@
       const bytes=await file.arrayBuffer();
       const p=api.read(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
       if(dirty&&!(await ask('Replace your unsaved edits with the selected pack?')))return;
+      builder.reset();
       pack=p;index=0;dirty=false;render();toast('Opened '+pack.namespace);
     }catch(error){toast(error.message);}
   };
   $('download').onclick=()=>{
     if(validate().length)return;
-    const blob=new Blob([JSON.stringify(pack,null,2)+'\n'],{type:'application/json'});
-    const url=URL.createObjectURL(blob), link=document.createElement('a');
-    link.href=url;link.download='wardrobe.json';document.body.append(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),2000);
-    dirty=false;toast('Save wardrobe.json in the '+pack.namespace+' folder.');
+    save(new Blob([api.serialize(pack)],{type:'application/json'}),'wardrobe.json');
   };
   for (const json of [false,true]){
     $(json?'showJson':'showFiles').onclick=()=>{

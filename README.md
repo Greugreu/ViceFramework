@@ -6,24 +6,28 @@
 
 Your mesh defines the garment's shape. Export it as a rigged, game-compatible model and describe it in `wardrobe.json`. ViceFramework registers the model under its own name, assigns a stable product ID and adds a separate shop listing, price and wardrobe entry. The stock clothing stays available. A pack can contain one original design, several different shapes or optional finishes that share a mesh.
 
-**[Start with one original garment](docs/pack-format.md#your-first-original-garment)** · [Download the VISE adapter](https://vise.website/mod/viceframework-vise) · [Build the Creator Kit and standalone adapter](#build-the-zips)
+**0.2.0 technical preview** · [Changelog](CHANGELOG.md) · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
 
-**0.1.1 technical preview** · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
+### [Download ViceFramework 0.2.0](https://github.com/Greugreu/ViceFramework/releases/tag/v0.2.0)
 
-**Upgrading from 0.1.0** · With the game closed, update the VISE adapter in place. VF now finds the shared pack folder when VISE launches a watched copy or a packaged plugin. Keep your packs and preload file. Product IDs and the v1 pack format are unchanged.
+- **[Creator Kit](https://github.com/Greugreu/ViceFramework/releases/download/v0.2.0/ViceFramework-0.2.0-CreatorKit-win64.zip)** — Check exported models and build an installable ZIP in Pack Studio. [Start with an original garment](docs/pack-format.md#your-first-original-garment).
+- **[VISE adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.2.0/ViceFramework-0.2.0-VISE-win64.zip)** — Use with VISE 1.0.0. Also listed on [VISE Mods](https://vise.website/mod/viceframework-vise).
+- **[Standalone adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.2.0/ViceFramework-0.2.0-Standalone-win64.zip)** — Use with VODKA when VISE is absent.
 
-The adapters and registration logic have been tested with synthetic fixtures. A live purchase, actual garment rendering and save restoration still need an in-game test with an artist's export. Back up your save before trying the preview.
+Install one adapter. Keep your v1 packs, item keys and preload file when updating. Each ZIP includes the matching source and changelog. [SHA-256 checksums](https://github.com/Greugreu/ViceFramework/releases/download/v0.2.0/SHA256SUMS.txt) · [Build from source](#build-the-zips)
+
+We verified a [native provider](docs/pack-format.md#native-provider) garment in game on VISE 1.0.0, from shop preview through purchase and cold startup. Direct imports of original models have [fixture coverage](docs/testing.md). Test your own export on a copy of your save to check rigging, fit and persistence.
 
 ## Pick one adapter
 
 | Your setup | Install under the VODKA root | What you can use |
 | --- | --- | --- |
 | VODKA without VISE | `mods/ViceFramework.dll` | Original ZDD models, material variants and resident kits |
-| VODKA with VISE 0.9.10 | `plugins/ViceFramework.asi` | The same packs, plus links to an active Modmee library when Modmee is installed |
+| VODKA with VISE 1.0.0 | `plugins/ViceFramework.asi` | The same packs, plus active Modmee entries and kits from cooperating VISE plugins |
 
 **Standalone needs neither a VISE installation nor Modmee.** It compiles selected MIT-licensed VISE services into the DLL. Both adapters share the same pack folder, product IDs and preload file. A process-wide guard blocks a second registration owner.
 
-The [Creator Kit](docs/pack-format.md) works offline. You only need the game adapter when testing a garment in the game. This repository distributes source. [Build the ZIPs](#build-the-zips) with CMake and Python.
+The [Creator Kit](docs/pack-format.md) works offline. You only need the game adapter when testing a garment in the game. You can also [build the ZIPs](#build-the-zips) with CMake and Python.
 
 ## Install a pack
 
@@ -44,16 +48,21 @@ plugins/
                 └── vf_atelier_tidal_wrap+lo.zdd
 ```
 
-An empty installation adds no items. The example manifests are authoring templates. Only install packs from authors you trust. See [compatibility, removal and troubleshooting](docs/compatibility.md).
+With VISE 1.0.0, a mod author can also supply packs inside an active package at `packages/<id>/ViceFramework/packs/<namespace>/wardrobe.json`. Install each namespace in one location only. An empty installation adds no items. The examples are authoring templates. See [compatibility, removal and troubleshooting](docs/compatibility.md).
+
+**Already have a VISE clothing plugin?** A [native provider](docs/pack-format.md#native-provider) keeps its existing kit ID and renderer. VF handles the shop listing, labels, price, wardrobe placement and preload mapping. Install the trusted provider separately. Pack manifests cannot load plugin code.
 
 ## Add your own model
 
-Open [`studio/index.html`](studio/index.html) from a local checkout or the extracted Creator Kit. No server, login or game installation is needed for the editor.
+Open [`studio/index.html`](studio/index.html) from an extracted checkout or Creator Kit. Pack Studio checks exported models and builds installable garment ZIPs in your browser. The editor runs offline and needs no game installation, build tools or login.
 
 - Choose **Original model** and a character, shop preset and stock template for the intended clothing layer. The template supplies fit rules and default surface data. Your exported mesh supplies the silhouette.
 - Pick a unique model key for each new shape. Pack Studio lists the exact filenames to use. Supply the base, `+hi` and `+lo` levels for each model.
 - For a second design, choose **Add item** and give it a different model key. To offer another finish of the same cut, choose **Variant** and use a compatible material kit.
-- Export `wardrobe.json`. Validate it alongside your assets and create a ZIP for players.
+- Select **Build ZIP**. Drop your exported ZDDs or choose the models folder. The [file checks](docs/pack-format.md#check-models-and-build-a-zip) show the expected internal ID for each shape. You can reselect just one corrected file.
+- Choose **Download ZIP**. The ZIP includes the current `wardrobe.json` and each required level once. Players extract it at the VODKA root with one adapter installed.
+
+**Export JSON** still saves a standalone manifest. For a pack already on disk, the Creator Kit also provides these commands.
 
 ```powershell
 .\ViceFramework.exe inspect .\atelier.tidal
@@ -79,7 +88,7 @@ python tools/package.py build/Release dist
 
 Choose a new or empty destination for packaging. The script creates the Creator Kit and a ZIP for each compiled adapter, plus `SHA256SUMS.txt`. Each ZIP includes `LICENSE`, `NOTICES.md` and `ViceFramework-source.zip`. Find these files at the root of the Creator Kit or under `plugins/ViceFramework/` in either adapter. Extract the source archive outside the game directory to review or rebuild the framework. Nothing is installed automatically.
 
-For a single adapter, leave the other option off in a fresh build directory. The VISE adapter uses headers included in the repository. The standalone build fetches a [pinned VISE source ZIP](https://codeload.github.com/letilav0/VISE/zip/331c34c436040ece900668ce9da5e3d89cd6210f) at configure time and checks its SHA-256 against [the dependency lock](vendor/versions.json). For an offline build, pass `-DVF_VISE_ARCHIVE=path/to/VISE.zip` with that exact archive. Neither adapter downloads code at runtime.
+For a single adapter, leave the other option off in a fresh build directory. The VISE adapter uses headers included in the repository. The standalone build fetches a [pinned VISE source ZIP](https://codeload.github.com/letilav0/VISE/zip/2b9fe256656ad8b2752f85c5bf0b99f29e49bbb2) at configure time and checks its SHA-256 against [the dependency lock](vendor/versions.json). For an offline build, pass `-DVF_VISE_ARCHIVE=path/to/VISE.zip` with that exact archive. Neither adapter downloads code at runtime.
 
 For the portable C++20 library and validator, build with both adapter options off. See [testing](docs/testing.md) for standalone-only, VISE-only and portable builds.
 
