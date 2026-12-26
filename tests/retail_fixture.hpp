@@ -93,6 +93,9 @@ enum class Fault {
     menuOnly,
     badReadback,
     noPreload,
+    noLiveKit,
+    noKitMapping,
+    changedPreload,
     allocate,
     global,
     duplicate,
@@ -131,6 +134,8 @@ class Sim {
     Budget budget_{};
     std::set<U> unavailable_;
     std::map<U, U> copies_;
+    std::set<U> liveKits_;
+    U bindings_ = 0;
     std::map<U, std::string> texts_;
     U namesGiven_ = 0, insertions_ = 0, preloads_ = 0, costs_ = 0, clones_ = 0;
     template <class Row> static void order(std::vector<Row>& rows) {
@@ -214,13 +219,35 @@ class Sim {
             if (fault == Fault::badReadback) money_[key].amount++;
             return ret(2);
         }
+        if (hash == itemOwnKit) {
+            CHECK(copies_.count(key) && c->arg_count == 1);
+            ++bindings_;
+            if (fault == Fault::noLiveKit) return ret(0);
+            liveKits_.insert(key);
+            const auto file = recordPath();
+            const auto rows = Preload::read(file);
+            if (fault == Fault::changedPreload) {
+                write(file, readText(file) + "ABCD0012 12345678\n");
+                return ret(0);
+            }
+            // A successful binding can still leave the file unchanged if
+            // the item is not listed or the VISE write fails.
+            if (rows.mapped.count(key) && !rows.forced.count(key) && fault != Fault::noKitMapping)
+                write(file, readText(file) + "KIT " + code(key) + "\n");
+            return ret(1);
+        }
         if (hash == preload) {
-            CHECK(copies_.count(key) && arg == cut);
+            CHECK(copies_.count(key) && (arg == cut || arg == 0));
             ++preloads_;
             if (fault == Fault::noPreload) return ret(0);
             auto f = recordPath();
             auto rows = Preload::read(f);
-            rows.mapped[key] = arg;
+            if (arg) {
+                rows.mapped[key] = arg;
+            } else {
+                rows.mapped.erase(key);
+                rows.forced.erase(key);
+            }
             std::string data;
             for (auto& [id, t] : rows.mapped)
                 data += code(id) + " " + code(t) + "\n";
@@ -419,6 +446,8 @@ class Sim {
     U prices() const { return costs_; }
     U registers() const { return clones_; }
     U preloads() const { return preloads_; }
+    U kitBindings() const { return bindings_; }
+    bool liveKit(U key) const { return liveKits_.count(key) != 0; }
     size_t labels() const { return texts_.size(); }
     void hide(U id) { unavailable_.insert(id); }
     void clearUi(U id) { names_[id].set(0x33, 0x44); }
@@ -431,13 +460,18 @@ class Sim {
         CHECK(bound(P(&mgr_), cut) && bound(P(&mgr_), cloth));
         CHECK(!unknown);
     }
-    void verify(const Item& x) {
+    void verify(const Item& x, bool keepTitle = false) {
         verifyOriginals();
         CHECK(contains(retail.list, x.sku, 24) && contains(home.list, x.sku, 24));
         CHECK(contains(rules[0].yes, x.sku, 8) && !contains(rules[1].yes, x.sku, 8));
-        CHECK(cash(base, x.sku) == x.sale.price && Preload::read(recordPath()).check(x));
+        CHECK(cash(base, x.sku) == x.sale.price &&
+              Preload::read(recordPath()).check(x, x.source == Source::provider));
         CHECK(texts_.at(names_[x.sku].fieldValues[0]) == x.finish);
-        CHECK(texts_.at(names_[x.sku].fieldValues[1]) == x.name);
+        if (keepTitle) {
+            CHECK(names_[x.sku].fieldValues[1] == names_[cut].fieldValues[1]);
+        } else {
+            CHECK(texts_.at(names_[x.sku].fieldValues[1]) == x.name);
+        }
         CHECK(copies_[x.sku] == x.base);
     }
     void absent(U key) {

@@ -111,7 +111,7 @@ def runtime(build, name, source):
         "VODKA loads mods/ViceFramework.dll. Use this build without VISE.\r\n"
         "See mods/ViceFramework.log for startup and item status."
         if native
-        else "VISE loads plugins/ViceFramework.asi. Use VISE 0.9.10 with Game UI text enabled.\r\n"
+        else "VISE loads plugins/ViceFramework.asi. Use VISE 1.0.0 with Game UI text enabled.\r\n"
         "See vise.log for [ViceFramework] messages. Modmee links need Modmee as well."
     )
     files[PLUGINS + "README.txt"] = (

@@ -87,6 +87,11 @@ void registration() {
     auto library = scan(dir.parent_path());
     CHECK(library.count() == 4);
     RestorePolicy policy;
+    auto handedOff =
+        parse(pack(product("supply", R"({"type":"provider","kit":"DEADBEEF","module":"atelier"})")), {});
+    Library privateOnly{{handedOff}, {}};
+    policy.select(privateOnly, previous);
+    CHECK(!privateOnly.count() && !policy.allowed(0xdeadbeef, 0x1234) && privateOnly.errors.size() == 1);
     policy.select(library, previous);
     CHECK(library.count() == 3 && library.errors.size() == 1 && policy.products.empty());
     const auto p = library.packs.at(0);
@@ -207,7 +212,7 @@ void gates() {
     CHECK(!frameReady(P(thread)));
 }
 void loadDll(const fs::path& binary) {
-    for (int test = 0; test < 7; ++test) {
+    for (int test = 0; test < 9; ++test) {
         Workspace w;
         auto mods = w.path / "mods";
         fs::create_directory(mods);
@@ -246,6 +251,30 @@ void loadDll(const fs::path& binary) {
             write(config, pack(product("indigo", material)));
             write(mapping, "malformed row\n");
             expected = "standalone skipped";
+            break;
+        case 7: {
+            // An unsupported provider cannot reserve the local garment's ID.
+            write(config, pack(product("indigo", material)));
+            auto provider = replace(R"({"type":"provider","kit":"12345678","module":"atelier"})", "12345678",
+                                    code(identity("sample.dunes", "indigo")));
+            write(config.parent_path().parent_path() / "atelier.other/wardrobe.json",
+                  pack(product("supply", provider), "atelier.other"));
+            expected = "unsupported image";
+            break;
+        }
+        case 8:
+            // Ineligible Modmee entries must not exhaust the product budget.
+            write(config, pack(product("indigo", material)));
+            for (int i = 0; i < 3; ++i) {
+                const auto space = "atelier.pack" + std::to_string(i);
+                std::string products;
+                for (int j = 0; j < 22; ++j) {
+                    if (j) products += ",";
+                    products += product("link" + std::to_string(j), linked);
+                }
+                write(config.parent_path().parent_path() / space / "wardrobe.json", pack(products, space));
+            }
+            expected = "unsupported image";
             break;
         }
         auto handle = LoadLibraryW(copy.c_str());

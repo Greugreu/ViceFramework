@@ -23,10 +23,49 @@ inline bool watchedGeneration(std::wstring_view value, std::wstring_view pidSuff
            value.find_first_not_of(L"0123456789") == value.npos;
 }
 
+// Read one already loaded module's data export. Never load a provider from
+// a pack, call a provider export or keep a pointer across ticks. An in-place
+// ASI and its watched copy must not both own the same name.
+inline bool readProvider(const fs::path& plugins, const std::string& module, vf_provider_table_v1& table) {
+    if (!safeName(module)) return false;
+    const std::wstring name(module.begin(), module.end());
+    bool found = false;
+    const auto probe = [&](const fs::path& file) {
+        HMODULE loaded = nullptr;
+        if (!GetModuleHandleExW(0, file.c_str(), &loaded)) return true;
+        const auto address = reinterpret_cast<P>(GetProcAddress(loaded, "vf_garments_v1"));
+        MEMORY_BASIC_INFORMATION region{};
+        const bool ok =
+            !found && address &&
+            VirtualQuery(reinterpret_cast<const void*>(address), &region, sizeof region) == sizeof region &&
+            region.AllocationBase == loaded && region.Type == MEM_IMAGE &&
+            bytes(address, &table, sizeof table) && validTable(table);
+        FreeLibrary(loaded);
+        found = true;
+        return ok;
+    };
+    if (!probe(name + L".asi")) return false;
+    const auto hot = plugins / ".vise-hot";
+    if (!plainDir(hot)) return found;
+    const auto suffix = L"." + std::to_wstring(GetCurrentProcessId());
+    for (const auto& entry : fs::directory_iterator(hot)) {
+        const auto& file = entry.path();
+        if (_wcsicmp(file.extension().c_str(), L".asi")) continue;
+        const auto stem = file.stem().wstring();
+        const auto dot = stem.find(L'.');
+        if (dot == stem.npos || _wcsicmp(stem.substr(0, dot).c_str(), name.c_str()) ||
+            !watchedGeneration(std::wstring_view(stem).substr(dot + 1), suffix))
+            continue;
+        if (!probe(file)) return false;
+    }
+    return found;
+}
+
 inline Dependencies loadedCompanions(const fs::path& plugins) {
     Dependencies result{GetModuleHandleW(L"ShopStock.asi") != nullptr,
                         GetModuleHandleW(L"SarongMaxi.asi") != nullptr,
                         GetModuleHandleW(L"modmee.asi") != nullptr};
+    result.provider = readProvider;
     const auto hot = plugins / ".vise-hot";
     if (!plainDir(hot)) return result;
     const auto suffix = L"." + std::to_wstring(GetCurrentProcessId());

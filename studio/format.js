@@ -21,6 +21,8 @@ globalThis.VicePack = (() => {
     return ((n+(n<<15))>>>0).toString(16).padStart(8,'0').toUpperCase();
   }
   const id = (ns,key) => hash('vf.'+ns+'.'+key);
+  const productId = (ns,x) => x.source?.type==='provider'
+    ? (hex(x.source.kit)?x.source.kit.toUpperCase():'') : id(ns,x.id);
   // The model stem, its base-name ID and the three detail levels come from
   // one definition shared by the tree, checker and ZIP writer.
   function models(p) {
@@ -52,7 +54,7 @@ globalThis.VicePack = (() => {
     if(!namespace(p.namespace)) issues.push('Use creator.collection with lowercase letters, numbers and underscores.');
     if(!title(p.author,80)) issues.push('Enter an author of up to 80 UTF-8 bytes.');
     if(p.items.length<1||p.items.length>24) return [...issues,'A pack holds 1 to 24 items.'];
-    const ids=new Set(), sources=[];
+    const ids=new Set(), names=new Set(), sources=[];
     p.items.forEach((x,index)=>{
       const err=msg=>issues.push('Item '+(index+1)+' · '+msg);
       if(!exact(x,'id actor name finish template price shop source') ||
@@ -64,8 +66,10 @@ globalThis.VicePack = (() => {
       if(![x.template,...Object.values(x.shop)].every(hex))err('Use eight hexadecimal digits for each catalog ID.');
       sources.push(x.template,x.shop.anchor);
       if(safe(x.id)&&namespace(p.namespace)){
-        const key=id(p.namespace,x.id);
-        if(!hex(key)||key==='CD85E7CC'||ids.has(key))err('That product ID is already in use. Change the item key.');
+        const key=productId(p.namespace,x);
+        if(names.has(x.id))err('Choose a distinct item key.');
+        names.add(x.id);
+        if(!hex(key)||key==='CD85E7CC'||ids.has(key))err('Choose a valid, distinct product ID.');
         ids.add(key);
       }
       const src=x.source;
@@ -80,6 +84,9 @@ globalThis.VicePack = (() => {
            (!keys.every(hex)||new Set(keys.map(k=>k.toUpperCase())).size!==keys.length))
           err('Enter all or a distinct ID for each fitting state.');
         if(!Object.values(src.fits).every(safe))err('Enter a lowercase model name without a path or extension.');
+      }else if(src?.type==='provider'&&exact(src,'type kit module')){
+        if(!safe(src.module))err('Enter the provider module name in lowercase, without the .asi extension.');
+        if(!hex(src.kit))err('Enter the provider’s eight-digit kit ID.');
       }else if(src?.type==='modmee'&&exact(src,'type entry appearance')){
         if(!['plain','picture'].includes(src.appearance)||typeof src.entry!=='string'||!entry.test(src.entry))
           err('Choose a Modmee entry ID and appearance.');
@@ -133,5 +140,5 @@ globalThis.VicePack = (() => {
     p.items.push(x);
     return p.items.length-1;
   }
-  return {id,hash,serialize,validate,read,models,files,create,duplicate,hex,namespace,safe};
+  return {id,productId,hash,serialize,validate,read,models,files,create,duplicate,hex,namespace,safe};
 })();

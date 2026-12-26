@@ -49,6 +49,15 @@ def exercise(page, kit, work):
         expect(field("#namespace")).to_have_value("example." + name)
         return json.loads(manifest.read_bytes())
 
+    def check_widths(*regions):
+        for width in (320, 390, 768, 1280):
+            page.set_viewport_size({"width": width, "height": 720})
+            overflowing = page.evaluate("""regions => regions.filter(selector => {
+                const e = document.querySelector(selector);
+                return e.scrollWidth > e.clientWidth;
+            })""", ["body", "header", *regions])
+            assert not overflowing, (width, overflowing)
+
     original = load("original")
     expect(field("#sku")).to_have_text("35F24BF1")
     assert json.loads(download("#download", "wardrobe.json")) == original
@@ -138,10 +147,7 @@ def exercise(page, kit, work):
     field("#buildZip").click()
     expect(field("#saveZip")).to_be_disabled()
     expect(field("#levels")).to_contain_text("vf_example_original_changed+hi.zdd")
-    for width in (320, 390, 768, 1280):
-        page.set_viewport_size({"width": width, "height": 720})
-        assert page.evaluate("""() => ['body','header','#builder','.buildBody','.buildFoot','#levels']
-            .every(s => {const e=document.querySelector(s); return e.scrollWidth <= e.clientWidth;})""")
+    check_widths("#builder", ".buildBody", ".buildFoot", "#levels")
     field("#back").click()
     field("#mode").select_option("per")
     field("#addFit").click()
@@ -169,6 +175,69 @@ def exercise(page, kit, work):
             path = "plugins/ViceFramework/packs/" + ref["namespace"] + "/wardrobe.json"
             assert archive.namelist() == [path]
             assert json.loads(archive.read(path)) == ref
+
+    # Native providers keep their existing product IDs. The browser packages
+    # only a manifest, never the external plugin or a previously chosen model.
+    load("original")
+    field("#actor").select_option("lucia")
+    field("#preset").select_option(label="De’Luge Swimwear / Crop Tops")
+    field("#type").select_option("provider")
+    expect(field("#module")).to_be_visible()
+    expect(field("#kit")).to_be_visible()
+    expect(field("#model")).to_be_hidden()
+    expect(field("#modmee")).to_be_hidden()
+    expect(field("#buildZip")).to_be_disabled()
+    field("#module").fill("atelier.asi")
+    field("#kit").fill("bb11cc22")
+    expect(field("#download")).to_be_disabled()
+    field("#module").fill("atelier")
+    field("#kit").fill("2EE664F4")
+    expect(field("#buildZip")).to_be_disabled()  # collides with the stock template
+    field("#kit").fill("bb11cc22")
+    expect(field("#sku")).to_have_text("BB11CC22")
+    expect(field("#previewType")).to_have_text("Native provider")
+    # The ticket tear marks intentionally extend six pixels beyond the edges.
+    check_widths(".edit", "#providerLabel", "#kitLabel", ".result", "#ticket .tags", "#ticket .serial")
+    exported = download("#download", "wardrobe.json")
+    item = json.loads(exported)["items"][0]
+    assert item["source"] == {"type": "provider", "module": "atelier", "kit": "BB11CC22"}
+    assert item["actor"] == "lucia" and item["template"] == "2EE664F4"
+    assert item["shop"] == {"supplier": "0059FB7F", "rack": "6B1C6491", "anchor": "2EE664F4"}
+    field("#buildZip").click()
+    expect(field("#upload")).to_be_hidden()
+    expect(field("#dependencies")).to_contain_text("atelier.asi")
+    expect(field("#dependencies")).to_contain_text("BB11CC22")
+    check_widths("#builder", ".buildBody", ".buildFoot", "#requires")
+    expect(field("#adapterNote")).to_contain_text("VISE adapter")
+    expect(field("#adapterNote")).to_contain_text("native provider")
+    with zipfile.ZipFile(io.BytesIO(download("#saveZip", "example.original.zip"))) as archive:
+        assert archive.testzip() is None
+        assert archive.namelist() == [PREFIX + "wardrobe.json"]
+        assert archive.read(PREFIX + "wardrobe.json") == exported
+    saved = work / "wardrobe.json"
+    saved.write_bytes(exported)
+    load("resident")
+    choose("#load", saved)
+    expect(field("#type")).to_have_value("provider")
+    expect(field("#module")).to_have_value("atelier")
+    expect(field("#kit")).to_have_value("BB11CC22")
+    expect(field("#sku")).to_have_text("BB11CC22")
+    assert download("#download", "wardrobe.json") == exported
+    field("#duplicate").click()
+    expect(field("#buildZip")).to_be_disabled()
+    field("#kit").fill("BB11CC23")
+    expect(field("#buildZip")).to_be_enabled()
+    field("#type").select_option("modmee")
+    field("#entry").fill("harbor-cafef00d")
+    field("#buildZip").click()
+    expect(field("#adapterNote")).to_contain_text("Modmee")
+    expect(field("#adapterNote")).to_contain_text("native provider")
+    expect(field("#dependencies")).to_contain_text("atelier.asi")
+    expect(field("#dependencies")).to_contain_text("harbor-cafef00d")
+    with zipfile.ZipFile(io.BytesIO(download("#saveZip", "example.original.zip"))) as archive:
+        first, second = json.loads(archive.read(PREFIX + "wardrobe.json"))["items"]
+        assert first == item
+        assert second["source"] == {"type": "modmee", "entry": "harbor-cafef00d", "appearance": "plain"}
     assert not errors, errors
 
 

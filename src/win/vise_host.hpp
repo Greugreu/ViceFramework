@@ -4,10 +4,12 @@
 #include "changes.hpp"
 #include "garment.hpp"
 #include "preload.hpp"
+#include "provider.hpp"
 #include <initializer_list>
 namespace vf::win {
 constexpr Q itemAdd = 0x5649534549494144ull, priceSet = 0x5649534549435354ull;
 constexpr Q setLike = 0x564953455341444cull, preload = 0x5649534549505245ull;
+constexpr Q itemOwnKit = 0x56495345494b4954ull;
 // Use the existing VISE Game UI service, which also owns ShopStock's text.
 // The bridge issues a session-specific key that cannot replace game text.
 struct Finish {
@@ -67,6 +69,7 @@ inline U layerOf(const Bridge& h, U key) noexcept {
 struct Dependencies {
     bool waitForStock = false, standaloneSwimwear = false, modmee = false;
     const std::set<U>* productIds = nullptr;
+    ReadProvider provider = nullptr;
 };
 template <class Engine> class StoreHost final : public Host {
     const Bridge& h_;
@@ -79,6 +82,10 @@ template <class Engine> class StoreHost final : public Host {
     U external_ = 0;
     bool externalRead_ = false, priced_ = false, listed_ = false;
     Garment garment_;
+    Resident resident_;
+    U providerFlags_ = 0;
+    bool ownKit() const noexcept { return (providerFlags_ & VF_PROVIDER_EARLY_KIT) != 0; }
+    bool keepTitle() const noexcept { return (providerFlags_ & VF_PROVIDER_KEEP_TITLE) != 0; }
     Change<8> supplier_;
     Change<24> shop_, home_;
     Finish title_, finish_;
@@ -98,8 +105,14 @@ template <class Engine> class StoreHost final : public Host {
         return originalPrice_ && anchorPrice_ && stockPrice(h_.base, x.base) == originalPrice_ &&
                stockPrice(h_.base, x.sale.anchor) == anchorPrice_;
     }
-    bool garmentOk(const Item& x) const noexcept {
+    bool garmentOk(const Item& x) const {
         Book b{};
+        if (x.source == Source::provider) {
+            U flags = 0;
+            return agreement(deps_.provider, plugins_, x, flags).step == Step::ok &&
+                   flags == providerFlags_ && b.refresh(h_.base) && resident_.unchanged(b, x.sku) &&
+                   b.same(h_.base) && layerOf(h_, x.sku) == resident_.layer();
+        }
         return garment_.id() == x.sku && b.refresh(h_.base) && garment_.correct(b) &&
                garment_.sourceAlive(b) && b.same(h_.base) && layerOf(h_, x.sku) == garment_.layer() &&
                (!external_ || layerOf(h_, external_) == garment_.layer());
@@ -146,13 +159,45 @@ template <class Engine> class StoreHost final : public Host {
             external_ = x.donor;
         externalRead_ = true;
     }
+    void undoNewMapping(const fs::path& path, const Item& x, Preload& staged) const noexcept {
+        // Only undo our own uncommitted mapping. VISE rewrites the global
+        // file, so leave a changed or unreadable snapshot alone.
+        try {
+            if (Preload::read(path) == staged && answer(h_, preload, {x.sku, 0}) == 1) {
+                staged.mapped.erase(x.sku);
+                if (Preload::read(path) == staged) return;
+            }
+        } catch (...) {
+        }
+        h_.msg("%08X incomplete preload rollback, check the shared mapping", x.sku);
+    }
     void preloadVerified(const Item& x) {
         auto path = mapping();
         auto before = Preload::read(path);
-        if (before.check(x)) return;
-        need(answer(h_, preload, {x.sku, x.base}) == 1, "VISE could not persist the item mapping");
-        before.mapped.emplace(x.sku, x.base);
-        need(Preload::read(path) == before, "VISE preload readback mismatch");
+        const bool created = !before.check(x, ownKit());
+        if (created) {
+            before.mapped.emplace(x.sku, x.base);
+            need(answer(h_, preload, {x.sku, x.base}) == 1, "VISE could not persist the item mapping");
+            need(Preload::read(path) == before, "VISE preload readback mismatch");
+        }
+        if (ownKit()) {
+            // A KIT line describes a future lookup. An unowned product may
+            // have been registered by ITEM_INFO_ADD without any such lookup.
+            // Bind the live copy once, then verify every retained file entry.
+            const bool listed = before.forced.count(x.sku) != 0;
+            try {
+                need((listed || before.forced.size() < 64) && answer(h_, itemOwnKit, {x.sku}) == 1,
+                     "VISE could not bind the provider's own kit");
+                auto expected = before;
+                expected.forced.insert(x.sku);
+                need(Preload::read(path) == expected, "VISE own kit readback mismatch");
+            } catch (...) {
+                if (created) undoNewMapping(path, x, before);
+                throw;
+            }
+            h_.msg("bound live provider kit %08X, startup mapping %s, title %s", x.sku,
+                   listed ? "confirmed" : "added", keepTitle() ? "template" : "custom");
+        }
     }
 
   public:
@@ -161,8 +206,17 @@ template <class Engine> class StoreHost final : public Host {
         : h_(h), game_(game), pack_(pack), plugins_(plugins), models_(models), stream_(stream), deps_(deps) {}
     Verdict stage(const Item& x) override {
         need(h_.base && game_.base == h_.base && x.pack == pack_.id, "unexpected host or pack identity");
-        if (deps_.standaloneSwimwear && x.sale.supplier == swimwear)
-            return Verdict::fail("standalone SarongMaxi owns this supplier in this session");
+        if (deps_.standaloneSwimwear && x.sale.supplier == swimwear) {
+            bool pending = false;
+            if (!sharedStock(deps_.provider, plugins_, "sarongmaxi", swimwear, pending))
+                return pending ? Verdict::later("waiting for De'Luge stock owner")
+                               : Verdict::fail("standalone SarongMaxi owns this supplier in this session");
+        }
+        const bool provided = x.source == Source::provider;
+        if (provided) {
+            auto result = agreement(deps_.provider, plugins_, x, providerFlags_);
+            if (result.step != Step::ok) return result;
+        }
         resolveExternal(x);
         const auto m = peek<P>(h_.base + items);
         if (!m || !bound(m, x.base) || !bound(m, x.sale.anchor))
@@ -179,14 +233,17 @@ template <class Engine> class StoreHost final : public Host {
                 if (!extLayer) return Verdict::later("waiting for resident kit " + code(external_));
                 need(layer == extLayer, "source and template use different clothing layers");
             }
-            const auto mapped = Preload::read(mapping()).check(x);
+            const auto mapped = Preload::read(mapping()).check(x, ownKit());
             need(mapped || !row(m + 0x110, 48, x.sku), "existing UI record for new ID");
             need(!row(peek<P>(h_.base + funds) + 0x30, 40, x.sku) &&
                      !row(peek<P>(h_.base + funds) + 0x48, 40, x.sku),
                  "existing price for new ID");
             // Previously listed items may be requested while a save loads.
             // New products wait for actor, supplier and wardrobe checks first.
-            if (mapped) {
+            if (provided) {
+                if (!layerOf(h_, x.sku)) return Verdict::later("waiting for provider kit " + code(x.sku));
+                need(layerOf(h_, x.sku) == layer, "provider kit and template use different clothing layers");
+            } else if (mapped) {
                 Book b{};
                 if (!b.refresh(h_.base)) return Verdict::later("waiting for the clothing catalog");
                 need(game_.verified(), "unsupported game build or modified clothing service");
@@ -225,15 +282,21 @@ template <class Engine> class StoreHost final : public Host {
             Book b{};
             if (!b.refresh(h_.base)) return Verdict::later("waiting for the clothing catalog");
             need(game_.verified(), "unsupported game build or modified clothing service");
-            garment_.create(game_, b, x, layer, external_, pack_, models_, stream_);
+            if (provided) {
+                need(resident_.take(b, x.sku, layer) && b.same(h_.base), "invalid or stale provider kit");
+                h_.msg("using resident kit %08X from %s.asi for %s", x.sku, x.provider.c_str(),
+                       x.key().c_str());
+            } else
+                garment_.create(game_, b, x, layer, external_, pack_, models_, stream_);
         }
         need(garmentOk(x) && sameDb(), "kit or table changed before registration");
         unfiltered_ = source(h_, x.sku, 0);
         need(unfiltered_ == 0 || (unfiltered_ == 1 && source(h_, x.sale.anchor, 0) == 1),
              "ambiguous unfiltered shop query");
-        Preload::read(mapping()).check(x);
-        need(title_.acquire(game_, x.name) && finish_.acquire(game_, x.finish) && title_.key != finish_.key,
-             "VISE Game UI could not reserve two text keys");
+        Preload::read(mapping()).check(x, ownKit());
+        need((keepTitle() || title_.acquire(game_, x.name)) && finish_.acquire(game_, x.finish) &&
+                 title_.key != finish_.key,
+             "VISE Game UI could not reserve garment text");
         need(answer(h_, itemAdd, {x.sku, x.base}) == 1 && bindings(x) && garmentOk(x),
              "VISE item registration declined");
         const int price = answer(h_, priceSet, {x.sku, x.sale.price, x.base});
@@ -246,7 +309,7 @@ template <class Engine> class StoreHost final : public Host {
         if (!row(manager_ + 0x110, 48, x.sku) || !cash(h_.base, x.sku))
             return Verdict::later("waiting for VISE UI and price flush");
         need(cash(h_.base, x.sku) == x.sale.price && originalPrices(x), "price readback mismatch");
-        need(labels_.assign(manager_, x, external_, title_.key, finish_.key),
+        need(labels_.assign(manager_, x, external_, title_.key, finish_.key, keepTitle()),
              "new labels are shared or changed");
         Racks before(x);
         Supply s(x);
@@ -273,6 +336,10 @@ template <class Engine> class StoreHost final : public Host {
                  originalPrices(x) && bindings(x),
              "supplier or price readback mismatch");
         preloadVerified(x);
+        h_.msg("verified %08X retailer=%08X shelf=%08X home=%08X beside=%08X cash=%u sources=%u other=%u "
+               "checked=%u",
+               x.sku, x.sale.supplier, after.retailKey, after.homeKey, x.sale.anchor, x.sale.price,
+               visible.here, visible.direct + visible.elsewhere, visible.checked);
         listed_ = true;
         return Verdict::ok();
     }
@@ -280,7 +347,8 @@ template <class Engine> class StoreHost final : public Host {
         need(sameDb() && bindings(x) && garmentOk(x), "clothing catalog changed or external kit unloaded");
         need(originalPrices(x) && route(x), "price or supplier changed");
         need(shop_.present() && home_.present() && supplier_.present(), "lost or duplicate list membership");
-        need(labels_.assign(manager_, x, external_, title_.key, finish_.key), "lost private UI labels");
+        need(labels_.assign(manager_, x, external_, title_.key, finish_.key, keepTitle()),
+             "lost private UI labels");
         return Verdict::ok();
     }
     // Never delete a preload record on unload. VISE needs it to read outfits

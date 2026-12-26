@@ -137,8 +137,7 @@ Pack readPack(const fs::path& path) {
     validateAssets(p);
     return p;
 }
-Library scan(const fs::path& root) {
-    Library result;
+static void collect(const fs::path& root, Library& result) {
     need(plainDir(root), "no regular packs directory");
     std::vector<fs::path> paths;
     size_t visited = 0;
@@ -155,15 +154,51 @@ Library scan(const fs::path& root) {
         paths.push_back(e.path());
     }
     std::sort(paths.begin(), paths.end());
-    std::vector<Pack> in;
     for (const auto& dir : paths) {
         try {
-            in.push_back(readPack(dir));
+            result.packs.push_back(readPack(dir));
         } catch (const std::exception& e) {
             result.errors.push_back(utf8(dir.filename()) + ": " + e.what());
         }
     }
-    auto resolved = resolve(std::move(in));
+}
+Library scanRoots(const std::vector<fs::path>& roots, const SkipReason& skip) {
+    Library result;
+    for (const auto& root : roots) {
+        Library local;
+        try {
+            collect(root, local);
+        } catch (const std::exception& e) {
+            result.errors.push_back(utf8(root.parent_path().parent_path().filename()) + ": " + e.what());
+            continue;
+        }
+        if (result.packs.size() + local.packs.size() > maxPacks)
+            return {{}, {"more than 64 packs across active locations"}};
+        for (auto& pack : local.packs)
+            result.packs.push_back(std::move(pack));
+        for (auto& error : local.errors)
+            result.errors.push_back(std::move(error));
+    }
+    // Exclude unavailable sources before their IDs or templates can suppress
+    // eligible items. Keep empty packs until resolve checks every namespace.
+    if (skip) {
+        for (auto& pack : result.packs) {
+            std::erase_if(pack.items, [&](const Item& item) {
+                const auto reason = skip(item);
+                if (reason.empty()) return false;
+                result.errors.push_back(item.key() + ": " + reason);
+                return true;
+            });
+        }
+    }
+    auto resolved = resolve(std::move(result.packs));
+    resolved.errors.insert(resolved.errors.begin(), result.errors.begin(), result.errors.end());
+    return resolved;
+}
+Library scan(const fs::path& root) {
+    Library result;
+    collect(root, result);
+    auto resolved = resolve(std::move(result.packs));
     resolved.errors.insert(resolved.errors.begin(), result.errors.begin(), result.errors.end());
     return resolved;
 }

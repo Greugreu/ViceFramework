@@ -52,7 +52,7 @@ def check_licensing():
     code = [ROOT / "CMakeLists.txt"]
     for folder in ("include", "src", "tests", "tools", "cmake", "studio"):
         for path in (ROOT / folder).rglob("*"):
-            if path.suffix in {".hpp", ".cpp", ".py", ".cmake", ".js", ".css", ".html"}:
+            if path.suffix in {".h", ".hpp", ".cpp", ".py", ".cmake", ".js", ".css", ".html"}:
                 code.append(path)
     for path in code:
         assert path.relative_to(ROOT).as_posix() in names, path.name

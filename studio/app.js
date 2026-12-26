@@ -4,11 +4,12 @@
   const $ = id => document.getElementById(id);
   const api = globalThis.VicePack;
   const racks = globalThis.ViceRacks;
-  const types = {model:'Model', modmee:'Modmee', restyle:'Material', kit:'Kit'};
+  const types = {model:'Model', modmee:'Modmee', restyle:'Material', kit:'Kit', provider:'Native provider'};
   const hints = {
     model:'Use your own rigged mesh. Export base, +hi and +lo ZDDs for each new shape. The template supplies fit rules and default fabric.',
     kit:'The kit must be loaded by another provider. Use the same character and clothing layer as the template.',
     restyle:'The donor provides the material and color. The template keeps its mesh, normals and drape. Use compatible shaders. A label change alone does not change the fabric.',
+    provider:'Choose a VISE plugin that exports a ViceFramework garment table. Its existing kit ID becomes the product ID. Install the plugin separately.',
     modmee:'Use the ID shown by ViceFramework modmee. The selected kit must be active in Modmee. Picture requires the textured version.'
   };
   let pack=api.create(), index=0, dirty=false, timer;
@@ -46,7 +47,7 @@
       const all=s.type!=='model'||Object.hasOwn(s.fits,'all');
       const stem=s.type==='model'?Object.values(s.fits)[0]:x.id;
       drafts.set(x,{type:s.type,mode:all?'all':'per',rows:all?[['44E21C90',stem]]:Object.entries(s.fits),
-        stem,material:s.material||'',entry:s.entry||'',appearance:s.appearance||'plain',kit:s.kit||''});
+        stem,material:s.material||'',entry:s.entry||'',appearance:s.appearance||'plain',kit:s.kit||'',module:s.module||''});
     }
     return drafts.get(x);
   }
@@ -56,6 +57,7 @@
       x.source={type:'model',fits:d.mode==='all'?{all:d.stem}:Object.fromEntries(d.rows)};
       if(d.material)x.source.material=d.material;
     }
+    else if(d.type==='provider') x.source={type:'provider',module:d.module,kit:d.kit};
     else if(d.type==='modmee') x.source={type:'modmee',entry:d.entry,appearance:d.appearance};
     else x.source={type:d.type,kit:d.kit};
   }
@@ -124,7 +126,7 @@
   }
   function preview(){
     const x=item(), issues=validate(), selected=preset(x);
-    const id=api.namespace(pack.namespace)&&api.safe(x.id)?api.id(pack.namespace,x.id):'';
+    const id=api.namespace(pack.namespace)&&api.safe(x.id)?api.productId(pack.namespace,x):'';
     text('sku',id||'—');barcode(id);
     text('previewActor',x.actor);
     text('previewType',types[x.source.type]);
@@ -133,7 +135,7 @@
     text('previewPrice',x.price?'$'+x.price.toLocaleString('en-US'):'—');
     text('previewShop',selected?selected[1]+' / '+selected[2]:'Custom shop');
     text('shopHint',x.shop.supplier.toUpperCase()==='0059FB7F'?
-      'This retailer is skipped when the standalone SarongMaxi plugin controls its stock.':
+      'De’Luge supports shared stock. Older exclusive versions of SarongMaxi still block this retailer.':
       'Changing the shop preset also sets its stock template. Edit the template afterward for a different cut.');
     const files=api.files(pack);
     const status=issues.length?{text:issues[0]+(issues.length>1?' (+'+(issues.length-1)+' more)':''),bad:true}:
@@ -175,10 +177,11 @@
   }
   function source(){
     const d=draft(item());
-    for(const key of ['type','mode','stem','material','kit','entry','appearance'])val(key,d[key]);
+    for(const key of ['type','mode','stem','material','kit','module','entry','appearance'])val(key,d[key]);
     $('model').hidden=d.type!=='model';
     $('modmee').hidden=d.type!=='modmee';
-    $('kitLabel').hidden=!['kit','restyle'].includes(d.type);
+    $('kitLabel').hidden=!['kit','restyle','provider'].includes(d.type);
+    $('providerLabel').hidden=d.type!=='provider';
     $('stemLabel').hidden=d.mode!=='all';
     $('fitList').hidden=d.mode==='all';
     text('sourceHint',hints[d.type]);rows();
@@ -207,7 +210,7 @@
       changed();
     };
   }
-  for(const field of ['type','mode','stem','material','kit','entry','appearance']){
+  for(const field of ['type','mode','stem','material','kit','module','entry','appearance']){
     $(field).oninput=()=>{
       const d=draft(item());
       d[field]=['kit','material'].includes(field)?$(field).value.toUpperCase():$(field).value;

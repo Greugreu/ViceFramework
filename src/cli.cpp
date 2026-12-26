@@ -57,6 +57,9 @@ int main(int argc, char** argv) {
                     if (x.donor) std::cout << "    Material from kit " << code(x.donor) << "\n";
                     for (auto& [key, model] : x.fits)
                         std::cout << "    " << (key ? code(key) : "all") << " -> " << model << " (3 files)\n";
+                } else if (x.source == Source::provider) {
+                    std::cout << "    Requires VISE and " << x.provider << ".asi to publish kit "
+                              << code(x.sku) << " in game. Provider consent unchecked offline.\n";
                 } else if (x.source == Source::modmee) {
                     if (argc < 4)
                         std::cout << "    External dependency unchecked. Pass the plugins folder to verify "

@@ -14,6 +14,19 @@ const cli = path.resolve(process.argv[2]);
 const examples = path.join(__dirname, '..', 'examples');
 const example = name => api.read(fs.readFileSync(path.join(examples, 'example.'+name, 'wardrobe.json'), 'utf8'));
 const model = example('original');
+const handoff = example('original');
+handoff.items[0].source = {type:'provider',module:'atelier',kit:'ebd00002'};
+assert.deepEqual(api.validate(handoff),[]);
+assert.equal(api.productId(handoff.namespace, handoff.items[0]),'EBD00002');
+assert.deepEqual(zip.plan(handoff).dependencies,['VISE + atelier.asi · provider kit EBD00002']);
+assert.deepEqual(zip.plan(handoff).files,[]);
+for(const name of ['atelier.asi','../bad','Bad','con','']) {
+  const invalid = structuredClone(handoff);
+  invalid.items[0].source.module=name;
+  assert.throws(()=>zip.plan(invalid),/provider module/);
+}
+api.duplicate(handoff,0);
+assert.throws(()=>zip.plan(handoff),/distinct product/);
 const spec = zip.plan(model);
 const [base, hi, lo] = spec.files;
 const id = parseInt(base.id, 16);

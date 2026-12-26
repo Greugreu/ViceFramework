@@ -46,9 +46,10 @@ struct Racks {
           closetType(x.actor == Actor::lucia ? closetF : closetM), baseId(x.base), donor(x.donor) {}
     unsigned visits = 0;
     P retail = 0, home = 0;
+    U retailKey = 0, homeKey = 0;
     unsigned retailHits = 0, homeHits = 0, otherHits = 0;
     unsigned addedRetail = 0, addedHome = 0, addedOther = 0;
-    bool entries(P address, U type, bool onRack) noexcept {
+    bool entries(P address, U type, bool onRack, U section = 0) noexcept {
         Span s{};
         if (!span(address, s, 16384)) return false;
         if (!s.count) return true;
@@ -73,10 +74,12 @@ struct Racks {
                 if (type == retailType && onRack) {
                     if (retail && retail != address) return false;
                     retail = address;
+                    retailKey = section;
                     ++(ref ? retailHits : addedRetail);
                 } else if (type == closetType) {
                     if (home && home != address) return false;
                     home = address;
+                    homeKey = section;
                     ++(ref ? homeHits : addedHome);
                 } else
                     ++(ref ? otherHits : addedOther);
@@ -94,7 +97,8 @@ struct Racks {
             U key = 0;
             if (!sensible(node, 64) || (node & 7) || !load(node, key) || ++visits > 24576) return false;
             const bool path = onRack || key == rack;
-            if (!entries(node + 40, type, path) || !children(node + 24, type, path, depth + 1)) return false;
+            if (!entries(node + 40, type, path, key) || !children(node + 24, type, path, depth + 1))
+                return false;
         }
         return true;
     }
