@@ -17,6 +17,15 @@
   const val=(id,text)=>{$(id).value=text;};
   const text=(id,content)=>{$(id).textContent=content;};
   const node=(type,content)=>{const a=document.createElement(type);a.textContent=content;return a;};
+  const builder=globalThis.ViceBuilder({getPack:()=>pack,save,refresh:preview});
+  function save(blob,name){
+    const url=URL.createObjectURL(blob), link=document.createElement('a');
+    link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    dirty=false;
+    toast(name==='wardrobe.json'?'Save wardrobe.json in the '+pack.namespace+' folder.':
+      'Download started for '+name+'. Extract it at the VODKA root.');
+  }
   function toast(message){
     clearTimeout(timer);
     text('toast',message);$('toast').hidden=false;
@@ -126,14 +135,17 @@
     text('shopHint',x.shop.supplier.toUpperCase()==='0059FB7F'?
       'This retailer is skipped when the standalone SarongMaxi plugin controls its stock.':
       'Changing the shop preset also sets its stock template. Edit the template afterward for a different cut.');
-    text('status',issues.length?issues[0]+(issues.length>1?' (+'+(issues.length-1)+' more)':''):
-      'Manifest ready. Check files and dependencies with the validator.');
-    $('status').classList.toggle('bad',issues.length>0);
-    $('download').disabled=issues.length>0;
+    const files=api.files(pack);
+    const status=issues.length?{text:issues[0]+(issues.length>1?' (+'+(issues.length-1)+' more)':''),bad:true}:
+      builder.summary(pack);
+    text('status',status.text);
+    $('status').classList.toggle('bad',!!status.bad);
+    $('checkModels').hidden=files.length===1;
+    $('download').disabled=$('buildZip').disabled=$('checkModels').disabled=issues.length>0;
     text('json',JSON.stringify(pack,null,2));
     const tree=$('files');
     tree.replaceChildren(node('strong',(pack.namespace||'collection')+'/'));
-    for (const f of api.files(pack))tree.append(node('div',f));
+    for (const f of files)tree.append(node('div',f));
   }
   function changed(){
     dirty=true;
@@ -243,16 +255,13 @@
       const bytes=await file.arrayBuffer();
       const p=api.read(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
       if(dirty&&!(await ask('Replace your unsaved edits with the selected pack?')))return;
+      builder.reset();
       pack=p;index=0;dirty=false;render();toast('Opened '+pack.namespace);
     }catch(error){toast(error.message);}
   };
   $('download').onclick=()=>{
     if(validate().length)return;
-    const blob=new Blob([JSON.stringify(pack,null,2)+'\n'],{type:'application/json'});
-    const url=URL.createObjectURL(blob), link=document.createElement('a');
-    link.href=url;link.download='wardrobe.json';document.body.append(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),2000);
-    dirty=false;toast('Save wardrobe.json in the '+pack.namespace+' folder.');
+    save(new Blob([api.serialize(pack)],{type:'application/json'}),'wardrobe.json');
   };
   for (const json of [false,true]){
     $(json?'showJson':'showFiles').onclick=()=>{

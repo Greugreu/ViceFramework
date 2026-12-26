@@ -92,6 +92,9 @@ def main():
                 if "CreatorKit" in archive:
                     assert entry == "ViceFramework.exe" and not exports
                     assert "studio/index.html" in files and "schema/wardrobe.v1.schema.json" in files
+                    for asset in (ROOT / "studio").iterdir():
+                        if asset.suffix in {".js", ".css", ".html"}:
+                            assert package.read("studio/" + asset.name) == asset.read_bytes()
                     assert not any(n.startswith(("mods/", "plugins/")) for n in files)
                     assert {n for n in files if n.endswith("wardrobe.json")} == {
                         n for n in source_names if n.startswith("examples/") and n.endswith("/wardrobe.json")

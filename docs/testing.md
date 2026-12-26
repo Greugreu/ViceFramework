@@ -10,6 +10,7 @@ The preview uses synthetic fixtures. Tests exercise the compiled Windows entry p
 | `identity` | The fixed product ID for `sample.dunes.cape` across hosts |
 | `pack` | Pinned dependency files, generated fixture resources, ZIP member allowlist, duplicate exports and deterministic bytes |
 | `studio` | All 28 shop presets, example imports, validation, variants and agreement with CLI product IDs |
+| `studio_export` | Browser model checks, missing and changed files, ID boundaries, cancellation, limits and byte-for-byte ZIP comparisons with the native packer |
 | `retail` | Synthetic catalog rows, labels, actor and layer checks, prices, independent meshes on one template, shared model variants, rollback, cold registration, late-arriving kits and VISE plugin paths |
 | `standalone` | DLL startup and refusal paths, adapter ownership, text labels, private service dispatch, preload filtering and adapter switching against a simulated host |
 | `distribution` | Separate Windows packages, actual import/export tables, MPL and MIT notices, matching source archives and byte-stable reruns |
@@ -38,7 +39,7 @@ cmake --build build/portable
 ctest --test-dir build/portable --output-on-failure
 ```
 
-Python 3.9+ enables `pack` and, on MSVC x64, `distribution`. Node 18+ enables `studio`. Both tools are optional for compiling. Install both before configuring to exercise all seven suites in the combined Windows build. Use `ctest --test-dir build -C Release -N` to see which suites were enabled. The DLL-only configuration skips loading the ASI, and the ASI-only configuration has no native service dependency.
+Python 3.9+ enables `pack` and, on MSVC x64, `distribution`. Node 18+ enables `studio` and `studio_export`. Both tools are optional for compiling. Install both before configuring to exercise all eight suites in the combined Windows build. Use `ctest --test-dir build -C Release -N` to see which suites were enabled. The DLL-only configuration skips loading the ASI, and the ASI-only configuration has no native service dependency.
 
 ## Check a distribution
 
@@ -51,7 +52,18 @@ When adding a source file to this project, mark original code with `SPDX-License
 1. Open `studio/index.html` offline. The initial `atelier.tidal.wrap` ID must be `F0BBEACE`.
 2. Select **Variant**, change the key to `wrap_pleated`, price to `615` and material to `51D612F9`. Expect `48F90167` and only three model files.
 3. Enter a duplicated item key or duplicate fit. Export should become unavailable. Correct the duplicate, export and reopen the manifest. Check that the fitting table, price and donor survive.
-4. Open each example. Confirm that the template and actor match, that an absent model fails file validation, and that no live Modmee dependency is claimed without a plugins path.
+4. Open `example.original` and click **Build ZIP**. Check for three missing levels and internal ID `3AFBBB5A`. Select a wrong file with a matching name, then replace it with a correct export. Confirm that **Download ZIP** stays disabled until all three pass.
+5. Download the ZIP, extract it to a temporary folder, and run `ViceFramework.exe inspect` on the extracted namespace directory. Verify the current price, product ID, three model files and absence of unrelated files. Reopen the manifest to confirm that file selection resets.
+6. Open each reference-only example. Confirm the dependency list and manifest-only ZIP. Studio cannot check a live Modmee library.
+
+For an optional automated browser run, install Python Playwright in a test environment and use an installed Edge browser. The browser context runs offline. The script creates synthetic files in temporary storage and discards the downloads. It covers the file pickers, drag and drop, correction of a bad model, shared finishes, duplicate fit IDs, screen widths and ZIP contents.
+
+```powershell
+python tests/studio_browser.py --channel msedge
+python tests/studio_browser.py --channel msedge --kit path\to\extracted\CreatorKit
+```
+
+Omit `--channel msedge` to use Playwright's own Chromium if installed. Playwright is optional for contributors. Running Pack Studio itself requires only a browser.
 
 ## Live acceptance checklist
 

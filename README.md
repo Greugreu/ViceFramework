@@ -48,12 +48,15 @@ An empty installation adds no items. The example manifests are authoring templat
 
 ## Add your own model
 
-Open [`studio/index.html`](studio/index.html) from a local checkout or the extracted Creator Kit. No server, login or game installation is needed for the editor.
+Open [`studio/index.html`](studio/index.html) from an extracted checkout or Creator Kit. Pack Studio checks exported models and builds installable garment ZIPs in your browser. The editor runs offline and needs no game installation, build tools or login.
 
 - Choose **Original model** and a character, shop preset and stock template for the intended clothing layer. The template supplies fit rules and default surface data. Your exported mesh supplies the silhouette.
 - Pick a unique model key for each new shape. Pack Studio lists the exact filenames to use. Supply the base, `+hi` and `+lo` levels for each model.
 - For a second design, choose **Add item** and give it a different model key. To offer another finish of the same cut, choose **Variant** and use a compatible material kit.
-- Export `wardrobe.json`. Validate it alongside your assets and create a ZIP for players.
+- Select **Build ZIP**. Drop your exported ZDDs or choose the models folder. The [file checks](docs/pack-format.md#check-models-and-build-a-zip) show the expected internal ID for each shape. You can reselect just one corrected file.
+- Choose **Download ZIP**. The ZIP includes the current `wardrobe.json` and each required level once. Players extract it at the VODKA root with one adapter installed.
+
+**Export JSON** still saves a standalone manifest. For a pack already on disk, the Creator Kit also provides these commands.
 
 ```powershell
 .\ViceFramework.exe inspect .\atelier.tidal

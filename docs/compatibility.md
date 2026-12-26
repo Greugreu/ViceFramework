@@ -8,7 +8,7 @@ ViceFramework 0.1.1 is a **single-player technical preview** targeting the Windo
 | --- | --- | --- | --- | --- |
 | VODKA without VISE | `mods/ViceFramework.dll` | Yes | Yes, when donors are present | Skipped |
 | VODKA with VISE 0.9.10 | `plugins/ViceFramework.asi` | Yes | Yes, when donors are present | Requires active Modmee |
-| No game loader | CLI and Pack Studio only | File checks | Manifest checks | Local index checks |
+| No game loader | CLI and Pack Studio | File checks and ZIP export | Manifest checks | Manifest checks in Studio, local index checks in the CLI |
 
 “Yes” indicates an implemented registration path tested with fixtures. VODKA 0.9.2 is the target native loader. The standalone build binds its own script and text callbacks on the supported image. It includes a private subset of [VISE](https://github.com/letilav0/VISE/tree/v0.9.10) services. The VISE adapter uses the host's script tick, native store, item and Game UI text services.
 

@@ -9,12 +9,16 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="racks.js"></script>
   <script defer src="format.js"></script>
+  <script defer src="archive.js"></script>
+  <script defer src="builder.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
     <symbol id="open" viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v3M3 19h16l3-8H6z"/></symbol>
     <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="box" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 22V12m-4.5-7.5 9 5V13"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v12h1"/></symbol>
     <symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
     <symbol id="add" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
@@ -30,7 +34,8 @@
     <div class="actions">
       <button id="load"><svg><use href="#open"/></svg>Open JSON</button>
       <input id="file" type="file" accept=".json,application/json" hidden>
-      <button id="download" class="accent"><svg><use href="#save"/></svg>Export JSON</button>
+      <button id="download"><svg><use href="#save"/></svg>Export JSON</button>
+      <button id="buildZip" class="accent" aria-haspopup="dialog"><svg><use href="#box"/></svg>Build ZIP</button>
     </div>
   </header>
   <main>
@@ -122,7 +127,8 @@
       </div>
       <div id="files"></div>
       <pre id="json" hidden></pre>
-      <p class="hint">Export saves <code>wardrobe.json</code> only. Place it in the named folder alongside any models. Run the validator before installation.</p>
+      <button id="checkModels" class="wide" aria-haspopup="dialog"><svg><use href="#check"/></svg>Check model files</button>
+      <p class="hint">Build ZIP packages the current manifest and its models. Export JSON saves just <code>wardrobe.json</code>.</p>
     </aside>
   </main>
   <footer>
@@ -135,6 +141,60 @@
       <button value="cancel" autofocus>Cancel</button>
       <button class="primary" value="ok">Continue</button>
     </form>
+  </dialog>
+  <dialog id="builder" aria-labelledby="builderTitle" aria-describedby="archiveName">
+    <div class="buildHead row">
+      <div>
+        <h2 id="builderTitle">Build installable ZIP</h2>
+        <div id="archiveName"></div>
+      </div>
+      <button id="closeBuilder" aria-label="Close ZIP builder"><svg><use href="#cross"/></svg></button>
+    </div>
+    <div class="buildBody">
+      <section id="upload">
+        <div id="drop">
+          <strong>Drop your exported ZDD files here</strong>
+          <p>Choose individual files or a models folder. All checks run locally.</p>
+          <div class="actions">
+            <button id="pickModels" class="primary"><svg><use href="#add"/></svg>Choose files</button>
+            <input id="models" type="file" accept=".zdd" multiple hidden>
+            <button id="pickFolder"><svg><use href="#open"/></svg>Choose folder</button>
+            <input id="folder" type="file" webkitdirectory multiple hidden>
+          </div>
+        </div>
+        <div id="selectionNote" class="hint" role="status" hidden></div>
+        <div class="row modelHead">
+          <div class="sub" id="modelCount"></div>
+          <div class="actions">
+            <button id="showRemaining" aria-pressed="false" aria-controls="levels" hidden>Show remaining</button>
+            <button id="clearModels" hidden>Clear files</button>
+          </div>
+        </div>
+        <div id="levels"></div>
+        <p class="hint">Studio checks the header, section sizes and internal ID. Verify fit, materials and movement in game.</p>
+      </section>
+      <p id="manifestOnly" hidden>This pack uses external garments. The ZIP contains only the edited <code>wardrobe.json</code>.</p>
+      <section id="requires" hidden>
+        <strong>Required in game</strong>
+        <ul id="dependencies"></ul>
+        <p>These references stay in the manifest. Studio cannot check their availability on a player’s system.</p>
+      </section>
+      <div class="destination">
+        <strong>Extract at the VODKA root</strong>
+        <code id="zipPath"></code>
+        <p id="adapterNote">Players need one ViceFramework adapter.</p>
+      </div>
+    </div>
+    <div class="buildFoot">
+      <progress id="progress" aria-label="Model file progress" hidden></progress>
+      <div class="row">
+        <div id="buildState" role="status"></div>
+        <div class="actions">
+          <button id="back">Back</button>
+          <button id="saveZip" class="primary" disabled><svg><use href="#save"/></svg>Download ZIP</button>
+        </div>
+      </div>
+    </div>
   </dialog>
   <div id="toast" role="alert" hidden></div>
 </body>

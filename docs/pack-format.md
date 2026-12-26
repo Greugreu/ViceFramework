@@ -1,6 +1,6 @@
 # Making a ViceFramework pack
 
-Start with [Pack Studio](../studio/index.html) on your computer. It runs from disk in a modern browser. Use **Open JSON** to edit a manifest and **Export JSON** to download `wardrobe.json`. The editor keeps changes in the open tab until you export. The file list and preview describe the pack, including its product label. The game renders the model.
+Open [Pack Studio](../studio/index.html) from a local copy of the complete `studio` folder in a modern browser. Use **Open JSON** to edit a manifest, **Export JSON** to save `wardrobe.json` separately, or **Build ZIP** to check your exported models and package them with the current manifest. The editor previews the product label. The game renders the model.
 
 ## Your first original garment
 
@@ -19,16 +19,43 @@ example.original/
     └── vf_example_original_flight+lo.zdd
 ```
 
-From the folder containing `example.original`, run the following commands with the Creator Kit.
+4. Choose **Build ZIP** and select those three files. The expected internal model ID for all three is `3AFBBB5A`. After the checks pass, choose **Download ZIP**. You can do this entirely in the browser.
+5. Extract `example.original.zip` to a temporary folder. Confirm that it contains the four files above under `plugins/ViceFramework/packs/example.original/`. The product ID is `35F24BF1`. Follow the [live checklist](testing.md#live-acceptance-checklist) with a real export before sharing a garment.
+
+For another shape, choose **Add item** with a new item key and model key. The two shapes can use the same template. For an extra finish of one shape, reuse its model key as shown below.
+
+## Check models and build a ZIP
+
+**Build ZIP** and **Check model files** open the same panel. Each model group lists the export name, internal ID, fitting states and exact filenames. The ID comes from the full base name without the extension or level suffix. Source files such as `.blend`, FBX and GLB need a separate game exporter.
+
+![Pack Studio showing the three expected Flight Jacket files and the common internal model ID](assets/build.png)
+
+- Drop individual files on the panel or choose them in batches. Where supported, **Choose folder** accepts a models folder or the pack folder containing it. Studio checks files at the selected level and in its immediate `models/` directory. It ignores deeper folders, unrelated files and any copy of `wardrobe.json` on disk.
+- Studio matches ASCII filenames case-insensitively and writes the canonical lowercase names. Selecting one name twice in a batch blocks that level. Choose a single correct file to resolve it. Reselecting a file replaces only its previous selection.
+- In a pack with multiple shapes, select **Show remaining** to hide files that passed. Expand a shared model's summary to see which fits and finishes use it.
+- Model choices stay in memory while the tab is open. Editing a price or adding a finish keeps matching files. **Clear files** releases the selection, and opening another manifest resets it. There are no uploads or automatic saves.
+- Studio checks [the export contract](#original-model) and rereads the models while building the archive. If a file changed, reselect it. A download includes only the current manifest and declared ZDDs. Shared fits and finishes use one copy of each required level.
+- Packs that only reference resident kits, compatible materials or Modmee entries produce a manifest-only ZIP. The panel lists those dependencies. Modmee links require VISE and the matching active library entry on the player's machine.
+
+| What the panel reports | What to check |
+| --- | --- |
+| Missing | Match the model key and all three filenames. Each new shape needs the base, `+hi` and `+lo` levels. |
+| RSC8, B1 or section error | Export the complete loose, uncompressed B1 model again. |
+| Missing or repeated internal ID | Re-export with the displayed base name in each level. Changing just the filename leaves the embedded ID unchanged. |
+| Over 256 MiB | Reduce the exported model sizes or split the collection into smaller packs. Each file must also fit within 64 MiB. |
+
+These are structural checks. Verify the skeleton, materials, movement, store, purchases and saves in game. The browser has no access to the final install path, installed packs or local library index. To check a folder on disk, use the included CLI.
+
+### Command-line alternative
+
+To package the same files from the folder containing `example.original`, run the following commands with the Creator Kit.
 
 ```powershell
 .\ViceFramework.exe inspect .\example.original
 .\ViceFramework.exe pack .\example.original .\flight-jacket.zip
 ```
 
-The example's product ID is `35F24BF1`. The ZIP should contain exactly the four files above under `plugins/ViceFramework/packs/example.original/`. Source files such as `.blend`, FBX and GLB need a separate game exporter. Follow the [live checklist](testing.md#live-acceptance-checklist) before sharing a garment.
-
-For another shape, choose **Add item** with a new item key and model key. The two shapes can use the same template. For an extra finish of one shape, reuse its model key as shown below.
+Both writers use the same archive layout. Studio serializes the edited manifest as indented UTF-8 JSON. The CLI keeps the bytes in the manifest on disk. Identical inputs, including the JSON formatting, produce identical archives.
 
 ## One model, two finishes
 

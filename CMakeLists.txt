@@ -48,6 +48,8 @@ if(BUILD_TESTING)
     if(VF_NODE)
         add_test(NAME studio COMMAND "${VF_NODE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/studio_test.js" $<TARGET_FILE:vf_cli>)
+        add_test(NAME studio_export COMMAND "${VF_NODE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/archive_test.js" $<TARGET_FILE:vf_cli>)
     endif()
 endif()
 
