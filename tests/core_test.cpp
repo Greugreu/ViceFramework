@@ -80,6 +80,26 @@ void manifest() {
     all.pop_back();
     CHECK(resolve(all).count() == 64);
 }
+void isolation() {
+    const std::string provider = R"({"type":"provider","module":"atelier","kit":"BB11CC22"})";
+    const auto a = parse(pack(product("a", provider) + "," + product("safe", material), "aa.pack"), {});
+    auto b = parse(pack(product("b", provider) + "," + product("safe", material), "bb.pack"), {});
+    CHECK(a.items[0].sku == 0xbb11cc22 && a.items[1].sku == identity("aa.pack", "safe"));
+    for (auto input : {std::vector<Pack>{a, b}, std::vector<Pack>{b, a}}) {
+        auto r = resolve(input);
+        CHECK(r.count() == 2 && r.packs.size() == 2 && r.errors.size() == 2);
+        for (auto& p : r.packs)
+            CHECK(p.items[0].id == "safe");
+    }
+    b.items[0].sku = 0xdeadbeef;
+    b.items[0].base = a.items[0].sku;
+    auto mixed = resolve({a, b});
+    CHECK(mixed.count() == 2 && mixed.errors.size() == 2);
+    for (auto word : {"../atelier", "atelier.asi", "CON", "_invalid", "a/b", "mod mee"})
+        rejects([&] { parse(pack(product("a", replace(provider, "atelier", word))), {}); }, "provider");
+    rejects([&] { parse(pack(product("a", provider) + "," + product("a", mesh)), {}); }, "duplicate item");
+    rejects([&] { parse(pack(product("a", replace(provider, "BB11CC22", "22222222"))), {}); }, "collides");
+}
 void files() {
     Workspace w;
     const auto packs = w.path / "packs", dir = packs / "sample.dunes";
@@ -269,6 +289,7 @@ void lifecycle() {
 int main() {
     try {
         manifest();
+        isolation();
         files();
         modmee();
         lifecycle();

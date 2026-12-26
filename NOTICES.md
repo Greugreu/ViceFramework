@@ -22,11 +22,16 @@ The bundled VISE and yyjson files retain the licenses listed below. The original
 
 Copyright (c) 2026 letilav0 · [MIT license](vendor/vise/LICENSE)
 
-[VISE v0.9.10](https://github.com/letilav0/VISE/tree/331c34c436040ece900668ce9da5e3d89cd6210f) is pinned at `331c34c436040ece900668ce9da5e3d89cd6210f`.
+[VISE v1.0.0](https://github.com/letilav0/VISE/tree/2b9fe256656ad8b2752f85c5bf0b99f29e49bbb2) is pinned at `2b9fe256656ad8b2752f85c5bf0b99f29e49bbb2`.
 
 - `vendor/vise/vise.h`, `vendor/vise/vise/game_ui.hpp` and `vendor/vise/title_tls_decode.hpp` supply the host, Game UI and build-check interfaces.
-- `vendor/vise/addon.hpp` adapts the add-only portions of the VFS streaming helpers. `vendor/vise/native_text.hpp` adapts the text table and lookup portions of `core/src/game_ui.cpp`. The standalone adapter uses the matching script-tick and text profile declarations.
-- The standalone build extracts selected sources into its build directory under `native-deps`. It links the item, store, registry, callback and fault-guard services privately. [Standalone.cmake](https://github.com/Greugreu/ViceFramework/blob/main/cmake/Standalone.cmake) adjusts the mapping path and limits early restoration to the installed products. The VISE plugin calls the installed host directly.
+- The VISE adapter uses `vendor/vise/vise/mod_package.hpp` from [`core/include/vise/mod_package.hpp`](https://github.com/letilav0/VISE/blob/2b9fe256656ad8b2752f85c5bf0b99f29e49bbb2/core/include/vise/mod_package.hpp) to discover active packages. Both adapters read the shared pack folder.
+- The standalone build extracts selected sources into its build directory under `native-deps`. It links the item, store, registry, callback and fault-guard services privately. `cmake/Standalone.cmake` in the source archive adjusts the mapping path and limits early restoration to installed products. The VISE plugin calls the installed host directly.
+
+Two MIT-licensed adaptations retain their [VISE v0.9.10 source revision](https://github.com/letilav0/VISE/tree/331c34c436040ece900668ce9da5e3d89cd6210f) at `331c34c436040ece900668ce9da5e3d89cd6210f`.
+
+- `vendor/vise/addon.hpp` adapts the add-only streaming helpers from `plugins/vise-vfs/src/stream_hook.cpp` and `stream_index.hpp`.
+- `vendor/vise/native_text.hpp` adapts the standalone text table and lookup from `core/src/game_ui.cpp`.
 
 ### yyjson
 

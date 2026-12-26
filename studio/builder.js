@@ -147,8 +147,12 @@ globalThis.ViceBuilder = ({getPack, save, refresh}) => {
     if (dialog.open || $('buildZip').disabled) return;
     $('archiveName').textContent = spec.filename+' · '+count(spec.items,'item').replace(' ','\u00a0');
     $('zipPath').textContent = spec.prefix;
-    $('adapterNote').textContent = getPack().items.some(x=>x.source.type==='modmee') ?
-      'Modmee entries require the VISE adapter and an active Modmee library.' :
+    const sources = new Set(getPack().items.map(x=>x.source.type));
+    const requirements = [];
+    if (sources.has('modmee')) requirements.push('an active Modmee library');
+    if (sources.has('provider')) requirements.push('the listed native provider plugins');
+    $('adapterNote').textContent = requirements.length ?
+      'Players need the VISE adapter and '+requirements.join(' and ')+'.' :
       'Players need one ViceFramework adapter.';
     $('upload').hidden = !spec.files.length;
     $('manifestOnly').hidden = !!spec.files.length;

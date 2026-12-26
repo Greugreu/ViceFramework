@@ -22,7 +22,7 @@ namespace vf {
 namespace fs = std::filesystem;
 using Id = std::uint32_t;
 using Resource = std::uint64_t;
-inline constexpr char version[] = "0.1.1";
+inline constexpr char version[] = "0.2.0";
 inline constexpr size_t maxItems = 64, maxPacks = 64, maxPerPack = 24, maxFits = 32;
 inline constexpr std::string_view schemaName = "wardrobe.json";
 inline constexpr Id normalFit = 0x44e21c90u;
@@ -49,7 +49,7 @@ inline Id identity(std::string_view pack, std::string_view item) {
     return joaat("vf." + std::string(pack) + "." + std::string(item));
 }
 enum class Actor { lucia, jason };
-enum class Source { model, kit, modmee, restyle };
+enum class Source { model, kit, modmee, restyle, provider };
 inline const char* actorName(Actor x) {
     return x == Actor::lucia ? "lucia" : "jason";
 }
@@ -63,6 +63,8 @@ inline const char* sourceName(Source s) {
         return "restyle";
     case Source::modmee:
         return "modmee";
+    case Source::provider:
+        return "provider";
     }
     return "unknown";
 }
@@ -89,6 +91,7 @@ struct Item {
     Source source{};
     // Only one source kind can be active. A zero fit key means an explicit "all".
     Id donor = 0;
+    std::string provider;
     std::string entry;
     bool picture = false;
     std::map<Id, std::string> fits;
@@ -126,6 +129,9 @@ std::string stemPrefix(const std::string&);
 Pack parse(std::string_view json, const fs::path& dir);
 Pack readPack(const fs::path& dir);
 Library scan(const fs::path& root);
+// Return an empty reason to keep a candidate, including a pending dependency.
+using SkipReason = std::function<std::string(const Item&)>;
+Library scanRoots(const std::vector<fs::path>& roots, const SkipReason& skip = {});
 size_t writeArchive(const fs::path& dir, const fs::path& target);
 Library resolve(std::vector<Pack> candidates);
 void checkModmeeSettings(const fs::path& plugins);

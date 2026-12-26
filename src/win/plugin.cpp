@@ -2,6 +2,7 @@
 #include "session.hpp"
 #include "ownership.hpp"
 #include "plugin_paths.hpp"
+#include "packages.hpp"
 namespace {
 using namespace vf;
 using namespace vf::win;
@@ -36,7 +37,7 @@ void VISE_CALL onTick(void*, double) {
         if (!active) {
             const auto dir = pluginsDir();
             const auto deps = loadedCompanions(dir);
-            active = new Session(bridge, dir, readPacks(bridge, dir), deps);
+            active = new Session(bridge, dir, readVisePacks(bridge, dir, deps), deps);
         }
         active->tick(now);
     } catch (const std::exception& e) {

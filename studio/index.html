@@ -67,6 +67,7 @@
         <label class="full">Source type
           <select id="type">
             <option value="model">Original model · game-ready ZDD</option>
+            <option value="provider">Native provider · existing product</option>
             <option value="modmee">Modmee · saved garment</option>
             <option value="kit">Existing kit · resident in game</option>
             <option value="restyle">Material variant · compatible donor</option>
@@ -86,6 +87,7 @@
           <label>Library entry ID<input id="entry" placeholder="harbor-cafef00d" spellcheck="false" maxlength="48"></label>
           <label>Appearance<select id="appearance"><option value="plain">Plain</option><option value="picture">Picture</option></select></label>
         </div>
+        <label id="providerLabel" class="full" hidden>Provider module<input id="module" spellcheck="false" maxlength="24" placeholder="lowercase name without .asi"></label>
         <label id="kitLabel" class="full" hidden>Source kit ID<input id="kit" spellcheck="false" maxlength="8" placeholder="8 hex digits"></label>
       </div>
       <p class="hint" id="sourceHint"></p>
@@ -132,7 +134,7 @@
     </aside>
   </main>
   <footer>
-    <span>ViceFramework · 0.1.1 preview</span>
+    <span>ViceFramework · 0.2.0 preview</span>
     <span>Offline editor · No uploads or automatic saves</span>
   </footer>
   <dialog id="question">

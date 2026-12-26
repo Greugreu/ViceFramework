@@ -172,6 +172,27 @@
               "$ref": "#/$defs/hash"
             }
           }
+        },
+        {
+          "type": "object",
+          "description": "An active VISE provider must authorize this existing product in its data export.",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "module",
+            "kit"
+          ],
+          "properties": {
+            "type": {
+              "const": "provider"
+            },
+            "module": {
+              "$ref": "#/$defs/name"
+            },
+            "kit": {
+              "$ref": "#/$defs/hash"
+            }
+          }
         }
       ]
     },

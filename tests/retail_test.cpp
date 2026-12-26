@@ -3,6 +3,8 @@
 #include "ownership.hpp"
 #include "plugin_paths.hpp"
 #include "session.hpp"
+#include "providers.hpp"
+#include "packages.hpp"
 using namespace mock;
 namespace {
 void pairs() {
@@ -10,6 +12,10 @@ void pairs() {
     auto p = parse(
         pack(product("indigo", material) + "," + replace(product("plum", external), "Indigo", "Plum")), {});
     Sim s(w.path / "plugins");
+    s.states[2][0].tail[0x34] = 0x37;
+    s.states[0][0].tail[0x34] = 0x71;
+    s.states[2][0].flags = 0x94;
+    s.states[2][0].palette = 0x65;
     write(s.recordPath(), "DEADBEEF 11111111\nKIT DEADBEEF\n");
     Product a(s, p), b(s, p, 1);
     a.listed();
@@ -26,6 +32,9 @@ void pairs() {
     CHECK(s.find(a.x.sku)->preset == s.find(cloth)->preset);
     CHECK(materialParts[0].drawable == 91 && materialParts[0].material == 300 &&
           materialParts[0].normal == 202);
+    CHECK(s.find(a.x.sku)->parent == s.find(cut)->parent);
+    CHECK(materialParts[0].flags == 0x94 && materialParts[0].palette == 0x65 &&
+          materialParts[0].tail[0x34] == 0x37 && s.states[0][0].tail[0x34] == 0x71);
     CHECK(materialParts[1].assets && materialParts[1].assets != s.states[2][1].assets);
     CHECK(kitParts[0].drawable == 1001 && kitParts[0].material == 303);
     s.clearUi(a.x.sku);
@@ -66,6 +75,8 @@ void models() {
           pack(product("dune", mesh) + "," + replace(product("dusk", tinted), "539", "615")));
     const auto p = readPack(dir);
     Sim s(w.path / "plugins");
+    s.states[2][1].tail[0x12] = 0x39;
+    s.states[0][1].tail[0x12] = 0x54;
     Product a(s, p), b(s, p, 1);
     a.listed();
     b.listed();
@@ -78,6 +89,7 @@ void models() {
     const auto* variant = reinterpret_cast<Part*>(s.find(b.x.sku)->parts);
     CHECK(variant[0].drawable == part[0].drawable && variant[0].material == 300 &&
           variant[0].normal == part[0].normal);
+    CHECK(part[1].tail[0x12] == 0x39 && variant[1].tail[0x12] == 0x39);
     CHECK(s.find(b.x.sku)->preset == s.find(cloth)->preset);
     CHECK(a.x.sku != b.x.sku && s.preloads() == 2 && s.stream.adds == 3);
     CHECK(cash(s.base, a.x.sku) == 539 && cash(s.base, b.x.sku) == 615);
@@ -95,6 +107,70 @@ void models() {
     Product d(mismatch, q);
     d.run();
     CHECK(d.phase() == Phase::failed && !mismatch.inserts() && !mismatch.stream.binds);
+}
+void structuralParent() {
+    Workspace w;
+    const auto dir = w.path / "sample.dunes";
+    assets(dir);
+    write(dir / "wardrobe.json", pack(product("dune", mesh)));
+    const auto p = readPack(dir);
+    // A shirt may have a finish and fit in its own slot, then a terminal
+    // body-layer record with matching drawables and its own visibility data.
+    for (unsigned scenario = 0; scenario < 10; ++scenario) {
+        Sim s(w.path / std::to_string(scenario) / "plugins");
+        constexpr U root = 0x55555555;
+        s.add(root, 0, 0, 91);
+        s.entries[2].parent = root;
+        auto& foundation = s.entries[4];
+        foundation.layer = 3;
+        foundation.palette = 0;
+        std::fill_n(foundation.tint, 3, B(255));
+        s.states[4][0].tail[0x34] = 0x29;
+        switch (scenario) {
+        case 1:
+            foundation.parent = artist;
+            break;
+        case 2:
+            ++s.states[4][0].drawable;
+            break;
+        case 3:
+            ++s.states[4][1].state;
+            break;
+        case 4:
+            foundation.n = 1;
+            break;
+        case 5:
+            foundation.preset = 44;
+            break;
+        case 6:
+            s.entries[1].parent = root;
+            break;
+        case 7:
+            foundation.layer = UINT32_MAX;
+            break;
+        case 8:
+            foundation.tint[2] = 1;
+            break;
+        case 9:
+            foundation.palette = 55;
+            break;
+        }
+        Product a(s, p);
+        if (scenario) {
+            a.run();
+            CHECK(a.phase() == Phase::failed && !s.inserts() && !s.preloads() && !s.stream.binds);
+            s.absent(a.x.sku);
+        } else {
+            a.listed();
+            s.verify(a.x);
+            const auto* fresh = s.find(a.x.sku);
+            CHECK(fresh && fresh->parent == s.entries[1].parent && fresh->layer == testLayer);
+            CHECK(s.states[4][0].tail[0x34] == 0x29 && s.states[4][0].drawable == 91);
+            CHECK(peek<Part>(fresh->parts).drawable == s.models.ids().at("vf_sample_dunes_dune"));
+        }
+        a.stop();
+        s.verifyOriginals();
+    }
 }
 void independentModels() {
     Workspace w;
@@ -298,6 +374,52 @@ void schedule() {
     shadowed.run();
     CHECK(shadowed.phase() == Phase::failed && !collision.inserts());
 }
+void packages() {
+    Workspace w;
+    Sim s(w.path / "plugins");
+    const auto root = w.path / "packages";
+    const auto shared = s.plugins / "ViceFramework/packs";
+    const auto install = [&](const fs::path& folder, std::string space, std::string entry) {
+        write(folder / "vise.mod.json", entry);
+        write(folder / "ViceFramework/packs" / space / "wardrobe.json",
+              pack(product("garment", material), space));
+    };
+    // VISE 1.0 accepts an absent optional native but rejects a missing script entry.
+    install(root / "atelier", "test.ready",
+            R"({"schema":"vise.mod.v1","id":"atelier","plugins":["plugins/optional.asi"]})");
+    install(root / ".disabled/paused", "test.paused", R"({"schema":"vise.mod.v1","id":"paused"})");
+    install(root / "absent", "test.missing",
+            R"({"schema":"vise.mod.v1","id":"absent","entry":"scripts/missing.luau"})");
+    install(root / "unknown", "test.broken", "{");
+    auto active = readVisePacks(s.h, s.plugins);
+    if (active.count() != 1) {
+        const auto report = vise::mod_package::scan_packages(root);
+        for (auto& f : report.active)
+            std::cerr << "Package: " << f.id << "\n";
+        for (auto& f : report.invalid)
+            std::cerr << "Invalid package: " << f.id << " " << f.error << "\n";
+        for (auto& e : active.errors)
+            std::cerr << e << "\n";
+        std::cerr << s.logs << "\n";
+    }
+    CHECK(active.count() == 1 && active.packs.front().id == "test.ready");
+    CHECK(!readPacks(s.h, s.plugins).count());
+    write(shared / "test.loose/wardrobe.json", pack(product("garment", material), "test.loose"));
+    active = readVisePacks(s.h, s.plugins);
+    CHECK(active.count() == 2 && active.errors.empty());
+    {
+        Catalog<Sim> catalog(s.h, s.plugins, active, {}, s, s.stream);
+        for (ULONGLONG now = 0; now < 1500; now += 60)
+            catalog.tick(now);
+        CHECK(s.registers() == 2 && s.preloads() == 2);
+        for (const auto& pack : active.packs)
+            s.verify(pack.items.front());
+        CHECK(!fs::exists(root / "atelier/vise_item_preload.txt"));
+    }
+    write(shared / "test.ready/wardrobe.json", pack(product("garment", material), "test.ready"));
+    active = readVisePacks(s.h, s.plugins);
+    CHECK(active.count() == 1 && active.packs.front().id == "test.loose" && !active.errors.empty());
+}
 void companions(const fs::path& path) {
     Workspace w;
     const auto plugins = w.path / "plugins";
@@ -411,14 +533,20 @@ void plugin(const fs::path& path) {
 } // namespace
 int wmain(int argc, wchar_t** argv) {
     try {
-        CHECK(argc == 1 || argc == 2);
+        CHECK(argc == 1 || argc == 3);
         pairs();
         models();
+        structuralParent();
         independentModels();
         modmee();
         faults();
         schedule();
-        if (argc == 2) plugin(argv[1]);
+        providers::sales();
+        packages();
+        if (argc == 3) {
+            plugin(argv[1]);
+            providers::loaded(argv[2]);
+        }
         std::cout << "retail: " << fixture::checks << " checks passed\n";
     } catch (const std::exception& e) {
         std::cerr << e.what() << "\n";

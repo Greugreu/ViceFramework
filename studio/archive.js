@@ -24,8 +24,9 @@ globalThis.ViceArchive = (() => {
     const models = api.models(pack);
     const dependencies = new Set();
     for (const {source: s} of pack.items) {
+      if (s.type === 'provider') dependencies.add('VISE + '+s.module+'.asi · provider kit '+s.kit.toUpperCase());
       if (s.type === 'modmee') dependencies.add('VISE + Modmee · '+s.entry+' ('+s.appearance+')');
-      if (s.kit || s.material) dependencies.add((s.type === 'kit' ? 'Resident kit ' : 'Material kit ')+(s.kit || s.material));
+      if (s.type !== 'provider' && (s.kit || s.material)) dependencies.add((s.type === 'kit' ? 'Resident kit ' : 'Material kit ')+(s.kit || s.material));
     }
     return {
       manifest: api.serialize(pack), filename: pack.namespace+'.zip', items: pack.items.length,

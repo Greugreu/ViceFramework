@@ -25,6 +25,23 @@ struct Family {
     unsigned depth = 0;
     Q shape = 0;
     Swatch fabric{};
+    // Some cuts end in a body-layer record. It can supply coverage for
+    // exactly the same geometry. It cannot supply a new fit or finish.
+    bool structuralRoot(const Kit& root, U layer) const noexcept {
+        const auto& r = root.rec;
+        if (!shape || fits.rec.layer != layer || !r.layer || r.layer == UINT32_MAX || r.parent || r.preset ||
+            r.palette || r.flag || r.tint[0] != 255 || r.tint[1] != 255 || r.tint[2] != 255 || !r.n ||
+            r.n != fits.rec.n || r.limit < r.n || r.n > maxParts)
+            return false;
+        for (U j = 0; j < r.n; ++j) {
+            const auto& a = root.parts[j];
+            const auto& b = fits.parts[j];
+            if (!a.state || a.state != b.state || !a.drawable || a.drawable != b.drawable || B(a.aux) > 1 ||
+                a.assetCount > a.assetMax)
+                return false;
+        }
+        return true;
+    }
     bool fill(const Book& store, U id, U layer) noexcept {
         if (!layer || !store.read(id, first) || first.rec.layer != layer) return false;
         U key = id, visited[6]{};
@@ -40,8 +57,9 @@ struct Family {
             if (j && !store.read(key, parent)) return false;
             const Kit& current = j ? parent : first;
             const Record& r = current.rec;
-            if (r.id != key || (r.layer && r.layer != layer) || r.n > maxParts) return false;
+            if (r.id != key || r.n > maxParts) return false;
             if (j) parents[depth++] = r;
+            if (r.layer && r.layer != layer) return structuralRoot(current, layer);
             if (!fabric.preset && r.preset != UINT32_MAX) fabric.preset = r.preset;
             if (!fabric.palette && r.palette != UINT32_MAX) fabric.palette = r.palette;
             for (unsigned k = 0; k < 3; k++)
@@ -90,6 +108,13 @@ class Garment {
             }
             for (U j = 0; j < family->depth; ++j) {
                 const auto& parent = family->parents[j];
+                if (parent.layer && parent.layer != family->first.rec.layer) {
+                    Kit root{};
+                    if (!b.read(parent.id, root) || memcmp(&parent, &root.rec, sizeof parent) ||
+                        !family->structuralRoot(root, family->first.rec.layer))
+                        return false;
+                    continue;
+                }
                 Record current{};
                 P p = 0;
                 if (b.locate(parent.id, p) != Book::found || !load(p, current) ||
@@ -138,8 +163,7 @@ class Garment {
             if (p.state == key) exact = &p;
             if (p.state == normalFit) common = &p;
             const auto& first = k.parts[0];
-            uniform &= p.colour == first.colour && p.material == first.material &&
-                       p.palette == first.palette && p.flags == first.flags;
+            uniform &= p.colour == first.colour && p.material == first.material;
         }
         if (exact) return *exact;
         need(uniform && common && key == 0x3015f998u, "no matching appearance for fit " + code(key));
@@ -223,7 +247,7 @@ class Garment {
                  "external garment has incompatible ancestry or layer");
             states(source_);
         }
-        const auto& f = x.source == Source::model ? base_ : source_;
+        const auto& f = restyle_ || x.source == Source::model ? base_ : source_;
         entry_ = f.first.rec;
         entry_.id = x.sku;
         need(entry_.parent != x.sku, "recursive parent");
@@ -237,10 +261,14 @@ class Garment {
         for (U j = 0; j < k.rec.n; j++) {
             auto& a = k.parts[j];
             auto& output = staged_[j];
-            output = restyle_ ? clothFor(a.state) : a;
-            output.state = a.state;
-            output.drawable = a.drawable;
-            output.normal = a.normal;
+            // A finish changes the surface. Keep the cut's fit, normal,
+            // visibility rules and attachments even for an authored mesh.
+            output = a;
+            if (restyle_) {
+                const auto& surface = clothFor(a.state);
+                output.colour = surface.colour;
+                output.material = surface.material;
+            }
             copyMaps(a, j);
         }
         if (x.source == Source::model) {

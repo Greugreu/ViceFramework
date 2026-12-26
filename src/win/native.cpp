@@ -10,7 +10,7 @@
 #include <mutex>
 
 // Standalone VODKA adapter. All addresses below belong to the single supported
-// 1.0.2.1 profile in VISE v0.9.10. No pattern searching or fallback to another
+// 1.0.2.1 profile in VISE v1.0.0. No pattern searching or fallback to another
 // version. Process lifetime only. No plugin loader, worker thread or DllMain.
 namespace vf::native {
 namespace {
@@ -105,7 +105,7 @@ struct App {
             bridge.msg("another adapter owns the catalog or the marker is unavailable");
             return false;
         }
-        auto library = readPacks(bridge, plugins);
+        auto library = readPacks(bridge, plugins, RestorePolicy::unsupported);
         if (library.count()) restore.select(library, Preload::read(root / "vise_item_preload.txt"));
         if (!library.count()) {
             for (const auto& e : library.errors)

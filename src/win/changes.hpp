@@ -106,6 +106,7 @@ template <size_t Width> class Change {
 };
 class Labels {
     U title_ = 0, detail_ = 0;
+    bool templateTitle_ = false;
     static bool swap(P cell, U from, U to) noexcept {
         if (!cell || (cell & 3) || !writable(cell, sizeof(U))) return false;
         return U(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(cell), LONG(to), LONG(from))) ==
@@ -123,18 +124,24 @@ class Labels {
     }
 
   public:
-    bool assign(P manager, const Item& x, U external, U title, U detail) noexcept {
+    bool assign(P manager, const Item& x, U external, U title, U detail, bool keepTitle = false) noexcept {
         Words a{}, b{};
-        if (!title || !detail || title == detail || !cells(manager, x, external, a, b)) return false;
-        if (title == a.primary || title == a.alt || detail == a.primary || detail == a.alt) return false;
+        if (!detail || !cells(manager, x, external, a, b) || detail == a.primary || detail == a.alt)
+            return false;
+        if (keepTitle) {
+            if (title || (title_ && title_ != a.alt)) return false;
+            title = a.alt;
+        } else if (!title || title == detail || title == a.primary || title == a.alt)
+            return false;
         if (title_ && title_ == title && detail_ == detail && b.primary == detail && b.alt == title)
             return true;
         if (b.primary != a.primary || b.alt != a.alt || !swap(b.a, a.primary, detail)) return false;
-        if (!swap(b.b, a.alt, title)) {
+        if (!keepTitle && !swap(b.b, a.alt, title)) {
             swap(b.a, detail, a.primary);
             return false;
         }
         title_ = title;
+        templateTitle_ = keepTitle;
         detail_ = detail;
         return peek<U>(b.a) == detail && peek<U>(b.b) == title && peek<U>(a.a) == a.primary &&
                peek<U>(a.b) == a.alt;
@@ -143,7 +150,7 @@ class Labels {
         Words a{}, b{};
         if (!title_ || !cells(manager, x, external, a, b)) return;
         if (b.primary == detail_) swap(b.a, detail_, a.primary);
-        if (b.alt == title_) swap(b.b, title_, a.alt);
+        if (!templateTitle_ && b.alt == title_) swap(b.b, title_, a.alt);
     }
 };
 } // namespace vf::win

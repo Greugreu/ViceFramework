@@ -35,7 +35,7 @@ For another shape, choose **Add item** with a new item key and model key. The tw
 - In a pack with multiple shapes, select **Show remaining** to hide files that passed. Expand a shared model's summary to see which fits and finishes use it.
 - Model choices stay in memory while the tab is open. Editing a price or adding a finish keeps matching files. **Clear files** releases the selection, and opening another manifest resets it. There are no uploads or automatic saves.
 - Studio checks [the export contract](#original-model) and rereads the models while building the archive. If a file changed, reselect it. A download includes only the current manifest and declared ZDDs. Shared fits and finishes use one copy of each required level.
-- Packs that only reference resident kits, compatible materials or Modmee entries produce a manifest-only ZIP. The panel lists those dependencies. Modmee links require VISE and the matching active library entry on the player's machine.
+- Packs that only reference resident kits, compatible materials, Modmee entries or native providers produce a manifest-only ZIP. The panel lists the dependencies. Players install the matching provider or Modmee library separately.
 
 | What the panel reports | What to check |
 | --- | --- |
@@ -123,11 +123,13 @@ To check collisions across a collection, put each namespace directory directly u
 | `shop.supplier` | Inclusion rule for the retailer that can sell the new item. |
 | `shop.rack` | Retail category containing the stock anchor. |
 | `shop.anchor` | Stock item with exactly one position on that rack and one in the matching home wardrobe. Its clothing layer must match the template. |
-| `source` | Pick one of the four source types below. Unknown keys are rejected. |
+| `source` | Pick one of the five source types below. Unknown keys are rejected. |
 
 A token begins with `a–z` and can contain lowercase letters, digits and underscores, up to 24 characters. Avoid Windows device names. Catalog IDs use eight hex digits without `0x`. Zero and `FFFFFFFF` are reserved. Use UTF-8 and keep the JSON at or below 65,536 bytes.
 
-The product ID is the lowercase Jenkins one-at-a-time hash of `vf.creator.collection.item`. Changing a label or price leaves it stable. Changing the namespace or item key creates a new purchase identity. Keep the actor and template unchanged for released IDs. Never reuse an old ID for a different garment. A hash can collide. The framework refuses conflicting packs instead of assigning priority based on load order.
+For `model`, `restyle`, `kit` and `modmee`, the product ID is the lowercase Jenkins one-at-a-time hash of `vf.creator.collection.item`. Changing a label or price leaves it stable. Changing the namespace or item key creates a new purchase identity. The `provider` source uses its approved existing kit ID. Run `inspect` to see the actual product ID for any source. The `id` command always computes the ordinary hash.
+
+Keep the actor and template unchanged for released IDs. Never reuse a product ID for another garment. VF checks for collisions across the shared folder and active VISE packages. A duplicate namespace blocks both packs. See [conflict handling](compatibility.md#vise-startup-and-updates).
 
 Pack Studio includes 28 [starting presets](../studio/racks.js). Selecting a preset sets the stock template and all three shop IDs. Edit the template afterward if another cut shares that actor and layer. Runtime checks are authoritative. A retailer mod can change the catalog.
 
@@ -165,13 +167,35 @@ The validator checks file structure, lengths and names. It cannot certify riggin
 
 [Material example](../examples/example.finishes/wardrobe.json) · both adapters
 
-`{"type":"restyle","kit":"51D612F9"}` uses the stock template's shape and normals with a compatible donor's surface and color. The donor must have a resolved preset, a palette and compatible fitting states. A different material cannot move an opaque mesh to a transparent rendering pass. For sheer fabric, export the required transparency behavior in the new model and check both faces, seams and overlapping layers in game.
+`{"type":"restyle","kit":"51D612F9"}` uses the stock template's shape, normals, parent, fit rules and attachments with a compatible donor's surface and color. The donor must have a resolved preset, a palette and compatible fitting states. An original model with a material donor also keeps the template’s fitting rules. A different material cannot move an opaque mesh to a transparent rendering pass. For sheer fabric, export the required transparency behavior in the new model and check both faces, seams and overlapping layers in game.
 
 ### Resident kit
 
 [Kit example](../examples/example.resident/wardrobe.json) · both adapters
 
 `{"type":"kit","kit":"EBD00001"}` links to an existing compatible garment already supplied by the game or another provider. The example ID is illustrative. The provider must load and keep its kit available. The framework assigns a separate product ID and verifies the copied garment. It never bundles the provider's assets.
+
+### Native provider
+
+**VISE 1.0.0 with a cooperating ASI** · Available in the 0.2.0 development build
+
+Use this source when a plugin already creates the finished garment and needs to keep its purchase ID. The plugin owns the live kit, rendering and any early outfit lookup. VF handles the labels, price, shop, wardrobe and preload mapping. Only one plugin should list the item for sale.
+
+In Pack Studio, select **Native provider · existing product**. Enter the lowercase module name without `.asi` and the provider’s kit ID. For `atelier.asi`, an illustrative `source` is
+
+```json
+{"type":"provider","module":"atelier","kit":"EBD00002"}
+```
+
+In this example, `EBD00002` is the product ID. For namespace `atelier.cove` and item `reef`, the provider’s exact key is `atelier.cove.reef`. Studio and the CLI can check these fields offline. Only the running adapter can verify the provider’s consent.
+
+**For plugin authors**
+
+1. Use `include/viceframework_provider.h` from the repository or the bundled `ViceFramework-source.zip`. Export a `vf_provider_table_v1` **data symbol** named `vf_garments_v1` with C linkage. VF reads a snapshot from an already loaded ASI. It never loads an executable named by a pack or calls a provider function.
+2. Set `magic` to `VF_PROVIDER_MAGIC`, `size` to the size of the table and `state` to `VF_PROVIDER_WAITING`. On the script thread, supply up to 64 rows. Match the full key, product, actor, template, supplier, rack and anchor exactly. The live kit must have the template’s clothing layer and a valid normal fit.
+3. Use zero flags by default. Set `VF_PROVIDER_EARLY_KIT` only if your provider can resolve its kit during initial outfit loading. VF binds the current item to its own kit once per registration and verifies the persistent `KIT` and template mappings, even for an item the player has never bought. The flag cannot make a late kit load earlier.
+4. For a finish of an existing cut, `VF_PROVIDER_KEEP_TITLE` keeps the template’s localized title key and gives just the finish a new label. The manifest name still identifies the garment in creator tools and logs. Combine the two flags with `|` when both apply. Leave this flag off for an original garment with its own title.
+5. Set `count` and publish `VF_PROVIDER_READY` last. Keep the table and kits stable. Set `VF_PROVIDER_STOPPED` before withdrawing the service. Missing, ambiguous or mismatched providers block the affected listing. A provider ZIP built in Studio contains the manifest, with the ASI installed separately.
 
 ### Modmee library
 
@@ -191,6 +215,6 @@ You choose the license for your original clothing assets and manifest. The [fram
 
 ## Limits and next checks
 
-Use up to 24 items per pack, 64 active products and 64 pack directories. The 64-line preload capacity is shared with other mods. Folders beginning with `_` or `.` are ignored. Use ordinary local directories and files. Links and Windows reparse points are refused.
+Use up to 24 items per pack, 64 active products and 64 pack directories. VF checks separate limits of 64 item mappings and 64 `KIT` rows in the shared preload file. Folders beginning with `_` or `.` are ignored. Use ordinary local directories and files. Links and Windows reparse points are refused.
 
 See [runtime compatibility](compatibility.md) and [the live acceptance checklist](testing.md) before publishing a pack.
