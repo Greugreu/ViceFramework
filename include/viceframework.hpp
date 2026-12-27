@@ -2,6 +2,8 @@
 #pragma once
 // ViceFramework host-independent authoring and registration API.
 // A host owns the runtime handles. A pack never supplies pointers or executable code.
+#include "viceframework_layers.hpp"
+#include "viceframework_wardrobe.h"
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -22,8 +24,9 @@ namespace vf {
 namespace fs = std::filesystem;
 using Id = std::uint32_t;
 using Resource = std::uint64_t;
-inline constexpr char version[] = "0.2.0";
+inline constexpr char version[] = "0.3.0";
 inline constexpr size_t maxItems = 64, maxPacks = 64, maxPerPack = 24, maxFits = 32;
+Id planLayers(const vf_wardrobe_request_v1&, vf_wardrobe_plan_v1&) noexcept;
 inline constexpr std::string_view schemaName = "wardrobe.json";
 inline constexpr Id normalFit = 0x44e21c90u;
 struct Error : std::runtime_error {
@@ -88,6 +91,7 @@ struct Item {
     Actor actor{};
     Id sku = 0, base = 0;
     Sale sale{};
+    Layer layer = Layer::automatic;
     Source source{};
     // Only one source kind can be active. A zero fit key means an explicit "all".
     Id donor = 0;

@@ -279,6 +279,7 @@ void loadDll(const fs::path& binary) {
         }
         auto handle = LoadLibraryW(copy.c_str());
         CHECK(handle);
+        if (test == 0) checkLayerExports(handle);
         using Init = int (*)(uintptr_t, uint32_t);
         auto init = std::bit_cast<Init>(GetProcAddress(handle, "bbc_mod_init"));
         CHECK(init && !GetProcAddress(handle, "vise_plugin_init"));

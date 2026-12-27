@@ -91,7 +91,16 @@
         <label id="kitLabel" class="full" hidden>Source kit ID<input id="kit" spellcheck="false" maxlength="8" placeholder="8 hex digits"></label>
       </div>
       <p class="hint" id="sourceHint"></p>
-      <h2><span>02</span>Store placement</h2>
+      <h2><span>02</span>Layering</h2>
+      <div class="grid placement">
+        <label>Clothing layer<select id="layer" aria-describedby="layerHint"></select></label>
+        <div class="placementNote">
+          <strong id="layerName"></strong>
+          <p class="hint" id="layerHint" role="status"></p>
+        </div>
+        <button id="matchLayer" type="button" class="full" hidden></button>
+      </div>
+      <h2><span>03</span>Store placement</h2>
       <div class="grid">
         <label class="full">Shop and rack<select id="preset"></select></label>
         <label>Price in dollars<input id="price" type="number" step="1" min="1" max="10000000"></label>
@@ -125,16 +134,24 @@
       <div class="status" id="status" role="status"></div>
       <div class="tabs">
         <button id="showFiles" aria-pressed="true">Pack files</button>
+        <button id="showOutfit" aria-controls="outfit" aria-pressed="false">Outfit</button>
         <button id="showJson" aria-pressed="false">JSON</button>
       </div>
       <div id="files"></div>
+      <section id="outfit" aria-label="Outfit planner" hidden>
+        <div class="row"><strong id="planTitle"></strong><button id="clearOutfit" type="button">Clear</button></div>
+        <p class="hint" id="planHint">Choose pieces to try together. Select again to remove. These choices leave the ZIP unchanged.</p>
+        <div id="tryPieces"></div>
+        <p id="planResult" class="hint" role="status"></p>
+        <p class="hint">Layer preview only. Check fit and slot compatibility in game.</p>
+      </section>
       <pre id="json" hidden></pre>
       <button id="checkModels" class="wide" aria-haspopup="dialog"><svg><use href="#check"/></svg>Check model files</button>
       <p class="hint">Build ZIP packages the current manifest and its models. Export JSON saves just <code>wardrobe.json</code>.</p>
     </aside>
   </main>
   <footer>
-    <span>ViceFramework · 0.2.0 preview</span>
+    <span>ViceFramework · 0.3.0 preview · development build</span>
     <span>Offline editor · No uploads or automatic saves</span>
   </footer>
   <dialog id="question">

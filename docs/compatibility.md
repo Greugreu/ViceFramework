@@ -1,6 +1,6 @@
 # Compatibility and recovery
 
-This guide covers **ViceFramework 0.2.0** for single-player on Windows x64, game build `1.0.2.1`. See the [0.1.1 guide](https://github.com/Greugreu/ViceFramework/blob/v0.1.1/docs/compatibility.md) if you are staying on the previous release. Back up your save and `vise_item_preload.txt` before an upgrade.
+This guide covers **ViceFramework 0.3.0 development builds** for single-player on Windows x64, game build `1.0.2.1`. See the [0.2.0 guide](https://github.com/Greugreu/ViceFramework/blob/v0.2.0/docs/compatibility.md) if you are staying on the previous release. Back up your save and `vise_item_preload.txt` before an upgrade.
 
 ## Loader combinations
 
@@ -20,7 +20,7 @@ Both adapters look in `plugins/ViceFramework/packs/`. The folder name is a data 
 
 Since 0.1.1, VF finds the shared pack folder and root preload file even when [VISE](https://github.com/letilav0/VISE/blob/v1.0.0/core/src/offline_plugin_manager.cpp) runs the adapter from `plugins/.vise-hot/` or `packages/<id>/plugins/`. A leftover file alone does not activate a companion.
 
-The 0.2.0 VISE adapter also reads packs inside active [VISE packages](https://github.com/letilav0/VISE/blob/v1.0.0/core/include/vise/mod_package.hpp). Put each namespace in **one** location.
+The VISE adapter also reads packs inside active [VISE packages](https://github.com/letilav0/VISE/blob/v1.0.0/core/include/vise/mod_package.hpp). Put each namespace in **one** location.
 
 | Location under the VODKA root | Who reads it |
 | --- | --- |

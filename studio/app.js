@@ -79,6 +79,10 @@
       button.append(node('span',String(i+1).padStart(2,'0')));
       const details=node('div',x.name||'Untitled item');
       details.append(node('small',x.finish||'No finish'));
+      const {actual,error}=api.placement(x);
+      const role=node('small',error?'Check layer':api.layers[actual||'auto'][0]);
+      role.className=error?'layerTag conflict':'layerTag';
+      details.append(role);
       button.append(details);
       if(i===index)button.setAttribute('aria-current','true');
       button.addEventListener('click',()=>{index=i;render();nav.children[i].focus({preventScroll:true});});
@@ -124,8 +128,77 @@
     }
     if(left)bars.setAttribute('viewBox','0 0 '+left+' 36');
   }
+  for(const [key,[name]] of Object.entries(api.layers))$('layer').add(new Option(name,key));
+  function showLayer(x){
+    const {actual,known,error,suggestion}=api.placement(x);
+    const [label,explain]=api.layers[actual||'auto'];
+    const automatic=!x.layer||x.layer==='auto';
+    text('layerName',error?'Check this combination':automatic&&known?'Detected · '+label:
+      known?'Matches template':'Check in game');
+    text('layerHint',error||(!known?'The game will verify this custom template. ': '')+explain);
+    $('layer').setAttribute('aria-invalid',error?'true':'false');
+    $('matchLayer').hidden=!suggestion;
+    text('matchLayer',suggestion?'Use '+suggestion[1]+' / '+suggestion[2]+' template and rack':'');
+  }
+  // Selection is keyed by the item object so a renamed or duplicated
+  // finish cannot accidentally inherit another item's test selection.
+  const trying=new Map();
+  const roleOrder=['outerwear','top','one_piece','under_top','bottom','under_bottom','accessory'];
+  function showPlan(message=''){
+    const actor=item().actor;
+    const pieces=pack.items.filter(x=>x.actor===actor);
+    const stamp=x=>[x.actor,api.placement(x).actual,x.template.toUpperCase()].join('/');
+    for(const [x,identity] of trying){
+      if(!pack.items.includes(x)||identity!==stamp(x)||api.placement(x).error)trying.delete(x);
+    }
+    if($('outfit').hidden)return;
+    const target=$('tryPieces');
+    const order=x=>{
+      const at=roleOrder.indexOf(api.placement(x).actual);
+      return at===-1?roleOrder.length:at;
+    };
+    const count=pieces.filter(x=>trying.has(x)).length;
+    const name=actor==='lucia'?'Lucia':'Jason';
+    text('planTitle',name+' · '+count+(count===1?' piece':' pieces'));
+    $('clearOutfit').disabled=!count;
+    text('planResult',message||(count?'':'Choose a piece to start.'));
+    const scroll=target.scrollTop;
+    target.replaceChildren();
+    for(const x of pieces.sort((a,b)=>order(a)-order(b))){
+      const {actual,error,known}=api.placement(x);
+      const button=node('button','');
+      const caption=x.name||x.id||'Untitled item';
+      const label=error?'Check layer':actual?api.layers[actual][0]:'Choose a layer';
+      button.type='button';
+      button.disabled=!!error||!actual;
+      button.dataset.item=String(pack.items.indexOf(x));
+      button.setAttribute('aria-pressed',String(trying.has(x)));
+      button.append(node('span',caption),node('small',label+' · '+(x.finish||'New finish')+
+        (!known&&actual&&!error?' · Custom template':'')));
+      button.onclick=()=>{
+        const before=[...trying.keys()];
+        const after=api.tryLayer(before,x);
+        const removed=before.filter(y=>!after.includes(y));
+        for(const y of removed)trying.delete(y);
+        const chosen=after.includes(x);
+        if(chosen)trying.set(x,stamp(x));
+        const feedback=!chosen?'Removed '+caption+'.':removed.length?
+          caption+' replaces '+removed.map(y=>y.name||y.id).join(' and ')+'.':'Added '+caption+'.';
+        showPlan(feedback);
+        target.querySelector('[data-item="'+button.dataset.item+'"]').focus({preventScroll:true});
+      };
+      target.append(button);
+    }
+    target.scrollTop=scroll;
+  }
+  $('clearOutfit').onclick=()=>{
+    for(const x of trying.keys())if(x.actor===item().actor)trying.delete(x);
+    showPlan('Outfit cleared. Your pack is unchanged.');
+    $('showOutfit').focus({preventScroll:true});
+  };
   function preview(){
     const x=item(), issues=validate(), selected=preset(x);
+    showLayer(x);showPlan();
     const id=api.namespace(pack.namespace)&&api.safe(x.id)?api.productId(pack.namespace,x):'';
     text('sku',id||'—');barcode(id);
     text('previewActor',x.actor);
@@ -190,6 +263,7 @@
     const x=item();
     val('namespace',pack.namespace);val('author',pack.author);
     val('key',x.id);
+    val('layer',x.layer||'auto');
     for(const f of ['name','finish','template','price','actor'])val(f,x[f]);
     for(const f of ['supplier','rack','anchor'])val(f,x.shop[f]);
     options(x);source();list();preview();
@@ -223,9 +297,19 @@
     draft(item()).rows.push(['','']);rows();changed();
     $('fitRows').lastChild.firstChild.focus();
   };
+  $('layer').onchange=()=>{
+    if($('layer').value==='auto')delete item().layer;
+    else item().layer=$('layer').value;
+    changed();
+  };
+  $('matchLayer').onclick=()=>{
+    const r=api.placement(item()).suggestion;
+    if(r)choose(r);
+  };
   $('actor').onchange=()=>{
     item().actor=$('actor').value;
-    choose(racks.find(r=>r[0]===item().actor));
+    const choices=racks.filter(r=>r[0]===item().actor);
+    choose(choices.find(r=>r[6]===item().layer)||choices[0]);
   };
   $('preset').onchange=()=>{
     const choice=$('preset').value;
@@ -258,7 +342,7 @@
       const bytes=await file.arrayBuffer();
       const p=api.read(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
       if(dirty&&!(await ask('Replace your unsaved edits with the selected pack?')))return;
-      builder.reset();
+      builder.reset();trying.clear();
       pack=p;index=0;dirty=false;render();toast('Opened '+pack.namespace);
     }catch(error){toast(error.message);}
   };
@@ -266,11 +350,14 @@
     if(validate().length)return;
     save(new Blob([api.serialize(pack)],{type:'application/json'}),'wardrobe.json');
   };
-  for (const json of [false,true]){
-    $(json?'showJson':'showFiles').onclick=()=>{
-      $('json').hidden=!json;$('files').hidden=json;
-      $('showJson').setAttribute('aria-pressed',String(json));
-      $('showFiles').setAttribute('aria-pressed',String(!json));
+  const tabs={showJson:'json',showFiles:'files',showOutfit:'outfit'};
+  for(const key of Object.keys(tabs)){
+    $(key).onclick=()=>{
+      for(const [button,pane] of Object.entries(tabs)){
+        $(pane).hidden=button!==key;
+        $(button).setAttribute('aria-pressed',String(button===key));
+      }
+      showPlan();
     };
   }
   window.addEventListener('beforeunload',event=>{

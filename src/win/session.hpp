@@ -2,6 +2,7 @@
 #pragma once
 #include "vise_host.hpp"
 #include "stream.hpp"
+#include "layer_registry.hpp"
 #include <memory>
 namespace vf::win {
 inline Library readPacks(const Bridge& host, const fs::path& plugins, const SkipReason& skip = {}) {
@@ -21,6 +22,7 @@ template <class Engine> struct LiveProduct {
     explicit LiveProduct(const Bridge& serviceHost, const Item& x, Engine& game, const Pack& pack,
                          const fs::path& dir, Models& library, Stream& stream, Dependencies deps)
         : bridge(serviceHost), item(x), store(serviceHost, game, pack, dir, library, stream, deps) {}
+    ~LiveProduct() { layers.erase(this); }
     void tick(ULONGLONG now) {
         auto& current = registration.state();
         if (current.phase == Phase::failed || now < due) return;
@@ -29,10 +31,15 @@ template <class Engine> struct LiveProduct {
                           item.source == Source::modmee || item.source == Source::kit ? 3600 : 900);
         switch (current.phase) {
         case Phase::listed:
-            if (old != Phase::listed) bridge.msg("listed %s", describe(item).c_str());
+            if (old != Phase::listed) {
+                if (!layers.put(this, item, store.physicalSlot()))
+                    bridge.msg("No layer profile for %08X, using native wardrobe rules", item.sku);
+                bridge.msg("listed %s", describe(item).c_str());
+            }
             due = now + 5000 + item.sku % 500;
             break;
         case Phase::failed:
+            layers.erase(this);
             bridge.msg("%s [%08X] withheld: %s", item.key().c_str(), item.sku, current.reason.c_str());
             break;
         case Phase::staged:
@@ -94,6 +101,7 @@ template <class Engine> class Catalog {
     ~Catalog() {
         // A linked provider can become ready late. Publication order can
         // differ from pack order even when the directory scan is deterministic.
+        for (const auto& ptr : products_) layers.erase(ptr.get());
         for (auto it = order_.rbegin(); it != order_.rend(); ++it) {
             auto& p = **it;
             if (p.registration.state().phase == Phase::listed) p.store.cleanup(p.item, false);

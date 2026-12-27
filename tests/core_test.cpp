@@ -21,6 +21,20 @@ void manifest() {
     for (const char* hex : {"ffffffff", "00000000", "ZZ000000", "123", "0x123456"})
         rejects([&] { parseId(hex); }, "");
     auto bad = [&](const std::string& data, const char* why) { rejects([&] { parse(data, {}); }, why); };
+    CHECK(x.layer == Layer::automatic && describe(x).ends_with(" / layer auto"));
+    for (auto role : layerNames) {
+        const auto named = replace(text, "\"name\"", "\"layer\":\"" + std::string(role) + "\",\"name\"");
+        const auto copy = parse(named, {}).items.front();
+        CHECK(copy.layer == parseLayer(role) && copy.sku == x.sku);
+        CHECK(describe(copy).ends_with(" / layer " + std::string(role)));
+    }
+    for (auto invalid : {"\"\"", "\"Top\"", "\"__proto__\"", "\"bra\"", "null", "0", "[]", "{}"})
+        bad(replace(text, "\"name\"", std::string("\"layer\":") + invalid + ",\"name\""), "layer");
+    bad(replace(text, "\"name\"", "\"layer\":\"top\",\"layer\":\"bottom\",\"name\""), "duplicate field");
+    const auto crop = replace(text, "\"22222222\"", "\"2EE664F4\"");
+    CHECK(describe(parse(crop, {}).items.front()).ends_with(" / layer top"));
+    bad(replace(crop, "\"name\"", "\"layer\":\"under_bottom\",\"name\""), "clothing layer");
+    bad(replace(crop, "\"22222222\"", "\"6C1C0671\""), "shop anchor");
     bad(std::string(65537, 'x'), "65536");
     bad("", "65536");
     bad("{", "JSON byte");
