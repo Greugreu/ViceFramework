@@ -70,7 +70,7 @@ def notices(files, source, root=""):
 def creator(build, source):
     files = {}
     notices(files, source)
-    for name in ["README.md", "schema/wardrobe.v1.schema.json", "include/viceframework_wardrobe.h"]:
+    for name in ["README.md", "schema/wardrobe.v1.schema.json", "include/viceframework_wardrobe.h", "include/viceframework_fit.hpp", "tests/fit_test.cpp"]:
         files[name] = checked_file(ROOT / name)
     for folder, entries in [("studio", EDITOR), ("docs", GUIDES)]:
         for name in entries:
@@ -88,6 +88,7 @@ def creator(build, source):
         "Choose Original model and supply your own rigged base, +hi and +lo ZDDs.\r\n"
         "Choose a clothing layer or leave Automatic selected. See docs/layering.md.\r\n"
         "Open examples/example.layers/wardrobe.json, then choose Outfit to try four pieces.\r\n"
+        "Host developers can use include/viceframework_fit.hpp for selection-time fitting.\r\n"
         "Preview choices stay in Studio. Explicit layers require a 0.3.0 adapter.\r\n"
         "Use Build ZIP to check the files, then Download ZIP for an installable pack.\r\n"
         "Use Export JSON to save the manifest on its own.\r\n"

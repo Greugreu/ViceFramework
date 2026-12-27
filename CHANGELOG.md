@@ -6,6 +6,7 @@
 - Use **Outfit** to try different combinations in the editor. The preview leaves the export unchanged. The new example includes swim separates, a wrap top and cutoffs.
 - The validator and both adapters check layer assignments. An item keeps its product ID when its layer changes.
 - Wardrobe integrations can look up a listed garment and request a plan to combine compatible layers or remove a checked piece. The plan keeps the player’s choices separate from bundled items and previous outfits.
+- Host developers can use the C++20 surface fitter in the Creator Kit to measure contact, adjust flexible details and fit the outer fabric when a selection changes.
 - [Layering guide](docs/layering.md) explains the seven choices, the adapter requirement and which fit checks still need the game.
 
 ## 0.2.0 · 26 December 2026

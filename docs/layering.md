@@ -54,3 +54,14 @@ Use [the C header](../include/viceframework_wardrobe.h) with one loaded adapter.
 4. On `VF_LAYER_REJECT`, discard the entire plan. On `VF_LAYER_KEEP`, retain the incoming set. On `VF_LAYER_CHANGE`, verify the actor, snapshot, ownership, fits and conflicts again. Apply the whole set to the temporary request or roll it back. Keep saved outfits, body data and unrelated slots outside the transaction.
 
 The ABI accepts at most 32 clothing rows per snapshot and returns up to seven edits. Calls do not equip anything directly. Run the tests in [the test guide](testing.md) before integrating a new host.
+
+### Fit garments at selection
+
+The Creator Kit includes [a C++20 surface fitter](../include/viceframework_fit.hpp) for host developers. It accepts triangles and positions in millimetres. Studio can check the layer assignments in a pack. A physical fit still needs the two actual garments in the same coordinate system.
+
+1. When a selection changes, take fresh copies of the original inner and outer surfaces for that actor and detail level. Include every fabric section. Keep a mapping back to the original vertices.
+2. If the lining can move, supply one `vf::drape::Compliance` per inner vertex. Set travel to zero for fixed parts. `Conform::solve` projects along the supplied outward directions and presses only points covered by the outer surface. A bow can tuck under a waistband while exposed ends stay in place.
+3. For an adjustable outer garment, pass the resulting lining and the original outer surface to `Fit::solve`. Use the host's packing callback to enforce its position limits. Inspect contacts, crossings and maximum movement before committing.
+4. Discard failed or stale candidates. Check that the host owns both buffers and that the selection still matches, then apply both changes together. Restore the original geometry on deselection, streaming changes or an interrupted upload.
+
+This is a bounded fit in the original pose. Animation, unusual seams and movement can still cause clipping. The header makes no renderer calls. See the [synthetic tests](../tests/fit_test.cpp) in the Creator Kit for examples. Compile them as C++20 with the kit’s `include` directory on the include path.

@@ -99,13 +99,20 @@ struct Builder {
         const auto affected = [&](const Row& r) {
             return (sideOf(r) & scope) || r.slot == it->slot || (r.family && r.family == it->family);
         };
+        // Native Remove can reissue a previous outfit, even adding a
+        // different shirt while the player is taking off shorts. Discard
+        // those extra clothing rows on a confirmed click. The carry loop
+        // below still rejects losses of unrelated pieces. Never admit a
+        // changed accessory or create a history-based replacement.
         for (const auto& r : incoming) {
             if (r.item != selected && contains(from, r)) continue;
-            if (!affected(r) || !edit(scope, &r, nullptr)) return false;
+            const Id side = sideOf(r);
+            if (r.item != selected && !(scope && side)) return false;
+            if (!edit(side ? side : scope, &r, nullptr)) return false;
         }
         for (const auto& r : from) {
             if (r.item == selected || contains(incoming, r)) continue;
-            if (!affected(r) || !edit(scope, nullptr, &r)) return false;
+            if (!scope || !sideOf(r) || !affected(r) || !edit(scope, nullptr, &r)) return false;
         }
         return true;
     }

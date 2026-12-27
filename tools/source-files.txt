@@ -21,6 +21,7 @@ examples/example.original/wardrobe.json
 examples/example.resident/wardrobe.json
 examples/example.tailor/wardrobe.json
 include/viceframework.hpp
+include/viceframework_fit.hpp
 include/viceframework_layers.hpp
 include/viceframework_provider.h
 include/viceframework_wardrobe.h
@@ -61,6 +62,7 @@ studio/style.css
 tests/archive_test.js
 tests/core_test.cpp
 tests/distribution_test.py
+tests/fit_test.cpp
 tests/fixture.hpp
 tests/layer_test.cpp
 tests/native_test.cpp

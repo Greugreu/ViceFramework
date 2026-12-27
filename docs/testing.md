@@ -10,6 +10,7 @@ In a separate live check on VISE 1.0.0, a native provider garment appeared as an
 | --- | --- |
 | `core` | JSON and identifier rules, model and Modmee metadata, conflicting names, fitting states, new slots, timeouts and withdrawal |
 | `layers` | Wear and Remove on identical proposals, independent tops and bottoms, jackets, one-piece outfits, bundled defaults, conflicting slots and registry ownership |
+| `fit` | Synthetic triangles, seams, covered ribbons, exposed ends, movement offsets and bounded adjustments |
 | `identity` | The fixed product ID for `sample.dunes.cape` across hosts |
 | `pack` | Pinned dependency files, generated fixture resources, ZIP member allowlist, duplicate exports and deterministic bytes |
 | `studio` | All 33 shop presets, layer choices, 576 outfit orders, example imports, validation, variants and agreement with CLI product IDs |

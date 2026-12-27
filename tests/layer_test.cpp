@@ -68,6 +68,39 @@ void removePieces() {
     run(request({top, bikini}, {bikini}, shorts.item), VF_LAYER_REJECT);
     run(request({top, bottom}, {shorts}, top.item), VF_LAYER_REJECT);
     run(request({top, bikini, bottom}, {top, bikini}, bikini.item), VF_LAYER_REJECT);
+    // The wardrobe can reissue a *pair* when only one checked row
+    // remains. Refuse changes to real opposite-side pieces or accessories.
+    constexpr auto tank = piece(0x18cd978d, Layer::top, 1, 0x3f50f104);
+    constexpr auto cuffs = [] {
+        auto row = piece(0xdaf6ac13, Layer::bottom, 3, 0x917311a8);
+        row.fit = 0x0ca9532a;
+        return row;
+    }();
+    for (const auto& last : {tank, cuffs, bikini, bottom, jacket, dress}) {
+        for (const auto& lhs : {tank, bikini}) {
+            for (const auto& rhs : {cuffs, bottom}) {
+                const auto p = run(request({last, ring}, {lhs, rhs, ring}, last.item));
+                CHECK(p.count == 2 && p.edits[0].remove_item == lhs.item && p.edits[0].side == 1);
+                CHECK(p.edits[1].remove_item == rhs.item && p.edits[1].side == 2);
+                CHECK(!p.edits[0].add_item && !p.edits[1].add_item);
+                const auto q = run(request({last}, {rhs, lhs}, last.item));
+                CHECK(q.count == 2 && q.edits[0].remove_item == rhs.item &&
+                      q.edits[1].remove_item == lhs.item);
+            }
+        }
+        run(request({last}, {tank, cuffs, ring}, last.item), VF_LAYER_REJECT);
+        run(request({last, ring}, {tank, cuffs}, last.item), VF_LAYER_REJECT);
+    }
+    const auto fallback = run(request({cuffs, jacket}, {jacket, top, cuffs}, cuffs.item));
+    CHECK(fallback.count == 2 && fallback.edits[0].remove_item == top.item &&
+          fallback.edits[1].remove_item == cuffs.item);
+    const auto opposite = run(request({tank, cuffs}, {cuffs, bottom}, tank.item));
+    CHECK(opposite.count == 1 && opposite.edits[0].remove_item == bottom.item);
+    run(request({tank, bottom}, {tank, cuffs}, tank.item), VF_LAYER_REJECT);
+    run(request({cuffs, bikini}, {tank, cuffs}, cuffs.item), VF_LAYER_REJECT);
+    run(request({ring}, {tank, cuffs}, ring.item), VF_LAYER_REJECT);
+    run(request({tank}, {tank, cuffs}), VF_LAYER_KEEP);
+    run(request({cuffs}, {tank, cuffs}), VF_LAYER_KEEP);
     auto lost = request({top, bikini}, {}, bikini.item);
     lost.before[0].eligible = 0;
     run(lost, VF_LAYER_REJECT);

@@ -93,7 +93,7 @@ def main():
                 exports = interfaces(package.read(entry))
                 if "CreatorKit" in archive:
                     assert entry == "ViceFramework.exe" and not exports
-                    for path in ("docs/layering.md", "include/viceframework_wardrobe.h"):
+                    for path in ("docs/layering.md", "include/viceframework_wardrobe.h", "include/viceframework_fit.hpp", "tests/fit_test.cpp"):
                         assert package.read(path) == (ROOT / path).read_bytes()
                     assert "studio/index.html" in files and "schema/wardrobe.v1.schema.json" in files
                     for asset in (ROOT / "studio").iterdir():
