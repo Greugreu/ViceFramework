@@ -209,6 +209,16 @@
         "shop",
         "source"
       ],
+      "if": {
+        "required": ["coverage"],
+        "properties": { "coverage": { "const": "preserve_torso" } }
+      },
+      "then": {
+        "properties": {
+          "source": { "properties": { "type": { "enum": ["model", "restyle"] } } },
+          "layer": { "enum": ["auto", "top", "outerwear", "one_piece"] }
+        }
+      },
       "properties": {
         "id": {
           "$ref": "#/$defs/name"
@@ -233,6 +243,12 @@
           "type": "string",
           "enum": ["auto", "under_top", "top", "outerwear", "under_bottom", "bottom", "one_piece", "accessory"],
           "default": "auto"
+        },
+        "coverage": {
+          "description": "Use the template visibility map by default. Preserve torso keeps the body visible beneath a compatible sheer model or material variant in ViceFramework 0.4.0 or later.",
+          "type": "string",
+          "enum": ["template", "preserve_torso"],
+          "default": "template"
         },
         "price": {
           "type": "integer",

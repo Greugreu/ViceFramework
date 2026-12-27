@@ -213,6 +213,7 @@ template <class Engine> class StoreHost final : public Host {
                 return pending ? Verdict::later("waiting for De'Luge stock owner")
                                : Verdict::fail("standalone SarongMaxi owns this supplier in this session");
         }
+        need(coverageAllowed(x), "unsupported garment coverage request");
         const bool provided = x.source == Source::provider;
         if (provided) {
             auto result = agreement(deps_.provider, plugins_, x, providerFlags_);
@@ -236,7 +237,20 @@ template <class Engine> class StoreHost final : public Host {
                 if (!extLayer) return Verdict::later("waiting for resident kit " + code(external_));
                 need(layer == extLayer, "source and template use different clothing layers");
             }
-            const auto mapped = Preload::read(mapping()).check(x, ownKit());
+            const auto saved = Preload::read(mapping());
+            const auto mapped = saved.check(x, ownKit());
+            if (x.coverage == Coverage::preserveTorso) {
+                need(coverageAllowed(x, layer), "template slot does not support torso coverage");
+                for (Id id : coverageIds(x)) {
+                    const P prices = peek<P>(h_.base + funds);
+                    need(!saved.mapped.count(id) && !saved.forced.count(id) &&
+                             std::none_of(saved.mapped.begin(), saved.mapped.end(),
+                                          [id](const auto& r) { return r.second == id; }) &&
+                             !row(m + 0x58, 104, id) && !row(m + 0x110, 48, id) &&
+                             !row(prices + 0x30, 40, id) && !row(prices + 0x48, 40, id),
+                         "private coverage ID already in use");
+                }
+            }
             need(mapped || !row(m + 0x110, 48, x.sku), "existing UI record for new ID");
             need(!row(peek<P>(h_.base + funds) + 0x30, 40, x.sku) &&
                      !row(peek<P>(h_.base + funds) + 0x48, 40, x.sku),

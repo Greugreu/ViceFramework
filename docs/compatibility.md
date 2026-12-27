@@ -1,6 +1,6 @@
 # Compatibility and recovery
 
-This guide covers **ViceFramework 0.3.0** for single-player on Windows x64, game build `1.0.2.1`. See the [0.2.0 guide](https://github.com/Greugreu/ViceFramework/blob/v0.2.0/docs/compatibility.md) if you are staying on the previous release. Back up your save and `vise_item_preload.txt` before an upgrade.
+This guide covers **ViceFramework 0.4.0** for single-player on Windows x64, game build `1.0.2.1`. See the [0.3.0 guide](https://github.com/Greugreu/ViceFramework/blob/v0.3.0/docs/compatibility.md) if you are staying on the previous release. Back up your save and `vise_item_preload.txt` before an upgrade.
 
 ## Loader combinations
 
@@ -30,6 +30,14 @@ The VISE adapter also reads packs inside active [VISE packages](https://github.c
 Use the shared location for packs that must work with either adapter. Do not copy a packaged pack there as well. A duplicate namespace blocks both copies. Distinct products can share a template, rack and retailer. When a product ID clashes with another ID or a source, VF reports the conflict and isolates the affected registrations where possible. Invalid manifests and ambiguous namespaces can still block entire packs.
 
 Close the game before updating VF, a companion or any pack. Leave `vise_item_preload.txt` and your artist packs in place. Pack discovery runs at startup. Never install packs into `.vise-hot`. If a manager omits the empty `packs` folder, installing a pack with the standard layout creates it.
+
+## Live wardrobe
+
+Both adapters include layering for the local home and trunk wardrobe, even with no pack installed. In `vise.log` or `mods/ViceFramework.log`, check for `Live wardrobe active` after the supported game build loads. An empty pack folder is fine. You can try [these wardrobe steps](layering.md#layer-clothes-in-the-game) with stock items.
+
+The adapter checks that its five wardrobe handlers are available. For shared inventory locking, it verifies the game’s wardrobe calls and leaves other mods’ lock handlers in place. It observes the item list and leaves category navigation to the game and other menu extensions. A recognized external layer host keeps control of wardrobe actions. When another mod occupies a required function, VF leaves it alone and keeps pack registration separate. Avoid two mods adjusting the same clothing at once.
+
+To keep the adapter for pack registration and use a different wardrobe mod, close the game and create an empty file named `plugins/ViceFramework/disable-wardrobe.txt`. This disables VF’s built-in wardrobe and runtime fitting on the next launch. Remove the file and restart to re-enable them. The file is optional and applies to either adapter.
 
 ## How a product is registered
 
@@ -69,7 +77,13 @@ Look in `mods/ViceFramework.log` on standalone or search `vise.log` for `[ViceFr
 | Message | What to check |
 | --- | --- |
 | `VISE detected` | Use the ASI under VISE. Leave only one adapter installed. |
-| `no eligible products` or `Nothing loaded` | Check folder depth and spelling. Standalone skips Modmee and native provider sources. |
+| `Live wardrobe active` | The built-in wardrobe started. Open a home or trunk wardrobe to use it. |
+| `Live wardrobe delegated` | A recognized layer host already provides the controls. |
+| `Live wardrobe disabled` | Check the local opt-out file. |
+| `Live wardrobe idle` or `Live wardrobe skipped` | Check the supported game version and other mods handling the same menu or clothing requests. |
+| `Checked Remove skipped` | The active menu could not be verified. Leave that action to the game. |
+| `Live wardrobe paused` | Exit without saving over your test slot and restart with one wardrobe integration. |
+| `no eligible products` or `Nothing loaded` | If you installed a pack, check folder depth and spelling. Standalone skips Modmee and native provider sources. |
 | `missing or ambiguous loaded provider` | Verify the module name and enable exactly one compatible provider ASI in VISE. |
 | `provider did not authorize` | Match the provider’s item key, kit, actor, template, supplier, rack and anchor. |
 | `waiting for De'Luge stock owner` | Allow the cooperating stock plugin to finish. Check its version and log if the wait persists. |

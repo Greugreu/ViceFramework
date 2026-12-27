@@ -36,14 +36,25 @@ inline bool writable(P a, size_t n) noexcept {
            m.State == MEM_COMMIT && !(m.Protect & PAGE_GUARD) && (m.Protect & 0xff) == PAGE_READWRITE &&
            reinterpret_cast<P>(m.BaseAddress) + m.RegionSize >= a + n;
 }
+// A private family must never double as an existing sale or menu item.
+// Check these IDs during each existing scan, without adding a catalog walk.
+struct PrivateRows {
+    std::array<Id, 2> reserved{};
+    explicit PrivateRows(const Item& x) {
+        if (x.coverage == Coverage::preserveTorso) reserved = coverageIds(x);
+    }
+    bool contains(U id) const noexcept { return reserved[0] && (id == reserved[0] || id == reserved[1]); }
+};
 // Require one shop category and one matching home wardrobe membership.
 struct Racks {
     U anchor, added, rack, retailType, closetType, baseId, donor;
     bool baseForActor = false, wrongActor = false, donorForActor = false;
+    PrivateRows support;
     explicit Racks(const Item& x)
         : anchor(x.sale.anchor), added(x.sku), rack(x.sale.rack),
           retailType(x.actor == Actor::lucia ? clothF : clothM),
-          closetType(x.actor == Actor::lucia ? closetF : closetM), baseId(x.base), donor(x.donor) {}
+          closetType(x.actor == Actor::lucia ? closetF : closetM), baseId(x.base), donor(x.donor),
+          support(x) {}
     unsigned visits = 0;
     P retail = 0, home = 0;
     U retailKey = 0, homeKey = 0;
@@ -60,6 +71,7 @@ struct Racks {
             if (!bytes(s.list + pos * 24, tmp.data(), n * 24)) return false;
             for (U j = 0; j < n; j++) {
                 const auto key = field<U>(tmp.data(), 24 * j);
+                if (support.contains(key)) return false;
                 if (key == baseId || (donor && key == donor)) {
                     if (type == closetType) {
                         baseForActor |= key == baseId;
@@ -130,7 +142,8 @@ static_assert(sizeof(Pair) == 8);
 // the game's store filters. An existing row anywhere is a collision.
 struct Listings {
     U added, supplier;
-    explicit Listings(const Item& x) : added(x.sku), supplier(x.sale.supplier) {}
+    PrivateRows support;
+    explicit Listings(const Item& x) : added(x.sku), supplier(x.sale.supplier), support(x) {}
     unsigned direct = 0, elsewhere = 0, denied = 0, here = 0, checked = 0;
     bool scan(P db) noexcept {
         if (!db) return false;
@@ -153,7 +166,8 @@ struct Listings {
                         const U n = std::min(256u, U(list.count) - pos);
                         if (!bytes(list.list + pos * sizeof(Pair), block.data(), n * sizeof(Pair)))
                             return false;
-                        for (U k = 0; k < n; k++)
+                        for (U k = 0; k < n; k++) {
+                            if (support.contains(block[k].key)) return false;
                             if (block[k].key == added) {
                                 if (exclusion)
                                     ++denied;
@@ -164,6 +178,7 @@ struct Listings {
                                 else
                                     ++elsewhere;
                             }
+                        }
                     }
                 }
             }

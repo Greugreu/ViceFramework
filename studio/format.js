@@ -76,6 +76,13 @@ globalThis.VicePack = (() => {
       conflict?'This template or anchor uses '+layers[known][0]+'. Choose a matching rack or change the layer.':'';
     return {actual,known,conflict,suggestion,error};
   }
+  function coverageAllowed(x){
+    const role=placement(x).actual;
+    // A hand-entered template can be unknown offline. The adapter checks
+    // its actual slot and visibility maps before registering the garment.
+    return ['model','restyle'].includes(x?.source?.type)&&(!role||['top','outerwear','one_piece'].includes(role));
+  }
+  const coverageIds=(ns,x)=>['torso_root','torso_style'].map(suffix=>hash('vf.private.'+ns+'.'+x.id+'.'+suffix));
   // An outfit is an editor-only set of alternatives. Never persist one
   // person's test choices in the products another player will install.
   function accessoryRack(item){
@@ -119,9 +126,9 @@ globalThis.VicePack = (() => {
     const ids=new Set(), names=new Set(), sources=[];
     p.items.forEach((x,index)=>{
       const err=msg=>issues.push('Item '+(index+1)+' · '+msg);
-      if(!(exact(x,'id actor name finish template price shop source') ||
-           exact(x,'id actor name finish template price shop source layer')) ||
-         !exact(x.shop,'supplier rack anchor')) return err('Check the item and shop fields.');
+      const fields='id actor name finish template price shop source'+
+        (x&&Object.hasOwn(x,'layer')?' layer':'')+(x&&Object.hasOwn(x,'coverage')?' coverage':'');
+      if(!exact(x,fields)||!exact(x.shop,'supplier rack anchor'))return err('Check the item and shop fields.');
       if(!safe(x.id))err('Use a lowercase item key of 1–24 characters starting with a letter.');
       if(!title(x.name)||!title(x.finish)||x.name===x.finish)err('Give the name and finish distinct labels up to 64 UTF-8 bytes.');
       if(!['lucia','jason'].includes(x.actor))err('Select an actor.');
@@ -129,6 +136,10 @@ globalThis.VicePack = (() => {
       if(![x.template,...Object.values(x.shop)].every(hex))err('Use eight hexadecimal digits for each catalog ID.');
       const layerIssue=placement(x).error;
       if(layerIssue)err(layerIssue);
+      if(Object.hasOwn(x,'coverage')&&!['template','preserve_torso'].includes(x.coverage))
+        err('Choose a valid torso coverage option.');
+      if(x.coverage==='preserve_torso'&&!coverageAllowed(x))
+        err('Preserve torso requires an original model or material variant for a top, outerwear or one-piece.');
       sources.push(x.template,x.shop.anchor);
       if(safe(x.id)&&namespace(p.namespace)){
         const key=productId(p.namespace,x);
@@ -136,6 +147,10 @@ globalThis.VicePack = (() => {
         names.add(x.id);
         if(!hex(key)||key==='CD85E7CC'||ids.has(key))err('Choose a valid, distinct product ID.');
         ids.add(key);
+        if(x.coverage==='preserve_torso')for(const dep of coverageIds(p.namespace,x)){
+          if(!hex(dep)||dep==='CD85E7CC'||ids.has(dep))err('A private coverage ID conflicts. Change the item key.');
+          ids.add(dep);
+        }
       }
       const src=x.source;
       if(src?.type==='model' && (exact(src,'type fits')||exact(src,'type fits material')) && src.fits && typeof src.fits==='object' && !Array.isArray(src.fits)){
@@ -189,9 +204,12 @@ globalThis.VicePack = (() => {
     }
     const errors=validate(data);
     if(errors.length)throw Error(errors[0]);
-    // The automatic choice has no field, even when importing an explicit
-    // "auto" from a hand-authored file. Legacy adapters reject extra keys.
-    for(const row of data.items)if(row.layer==='auto')delete row.layer;
+    // Older adapters reject extra fields. Omit explicit defaults even
+    // when they came from a hand-authored file.
+    for(const row of data.items){
+      if(row.layer==='auto')delete row.layer;
+      if(row.coverage==='template')delete row.coverage;
+    }
     return data;
   }
   function create(){
@@ -208,5 +226,5 @@ globalThis.VicePack = (() => {
     p.items.push(x);
     return p.items.length-1;
   }
-  return {id,productId,hash,serialize,validate,read,models,files,create,duplicate,hex,namespace,safe,layers,placement,tryLayer,fitIssue};
+  return {id,productId,hash,serialize,validate,read,models,files,create,duplicate,hex,namespace,safe,layers,placement,tryLayer,fitIssue,coverageAllowed,coverageIds};
 })();
