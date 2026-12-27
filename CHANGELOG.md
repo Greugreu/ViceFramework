@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0 · 27 December 2026
+
+**Live wardrobe layering is now built into both adapters.** Install either the VISE or Standalone ZIP to mix supported garments in the home or trunk wardrobe. No extra wardrobe plugin, Creator Kit or clothing pack is required.
+
+### For players
+
+- Choose an inner or outer garment first. Changing a bra or bikini can keep a compatible top, shorts or dress in place. Jackets can sit over compatible shirts and one-pieces.
+- Select a checked garment to remove it independently. VF filters automatic replacements in the same visit, including removed shoes that the dress rack could bring back.
+- On supported Lucia garments, the fitter adjusts contact areas at selection time and tucks known bundled straps, ties and bows. Original surfaces are restored on a change of outfit.
+- The wardrobe respects existing ownership and native slot conflicts. Some cuts, animation poses and combinations still need garment-specific work.
+
+### For creators
+
+- Pack Studio, the CLI and both adapters understand `"coverage": "preserve_torso"` for compatible original models and restyles. VF prepares separate coverage records so sheer garments can show the torso underneath without changing the original cut. The material and its transparency still come from the garment.
+- Existing v1 packs, item keys and preload mappings carry forward. The provider and planning APIs remain available. Companion mods can query `vf_wardrobe_status_v1` before applying their own fitting.
+- For compatibility details, see [layering](https://github.com/Greugreu/ViceFramework/blob/v0.4.0/docs/layering.md). To use pack registration alone, create an empty `plugins/ViceFramework/disable-wardrobe.txt` and restart the game.
+
 ## 0.3.0 · 27 December 2026
 
 **Plan outfits before you export.** Pack Studio now lets you assign each garment a layer and try combinations offline. Both adapters provide the same planning interface for wardrobe mods. **In-game layering requires a compatible wardrobe mod.** This release contains no clothes or changes to the stock wardrobe menus.
