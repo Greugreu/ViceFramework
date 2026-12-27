@@ -88,6 +88,47 @@ void actions() {
     EXPECT(!click.take(preview, player, 100, {tank}));
     EXPECT(!click.take(confirm, player, 100, {tank}));
 }
+void footwearReplay() {
+    // Recorded sequence: remove athletic shoes, put on swimwear, then preview
+    // a mesh top. The wardrobe suggested high tops and later a different sneaker.
+    constexpr auto trainer = classify(1, 0x7e861573, 0x1e2f0834, 0xd7c6badd).row,
+                   highTop = classify(1, 0xdc09f658, 0x1e2f0834, 0xd7c6badd).row,
+                   teal = classify(1, 0x509d9c53, 0x1e2f0834, 0xd7c6badd).row,
+                   meshTop = part(0x32682a74, 0x34596ce1);
+    History h;
+    auto drop = plan(h, player, confirm, {trainer, ring}, {ring}, trainer.item, 10);
+    EXPECT(drop && footwear(trainer) && footwear(highTop) && footwear(teal));
+    h.accept(std::move(*drop));
+    auto swim = plan(h, player, confirm, {ring}, {ring, bikini}, 0, 10000);
+    EXPECT(swim && swim->shoesCleared == player);
+    h.accept(std::move(*swim));
+    auto lower = plan(h, player, confirm, {ring, bikini}, {ring, bikini, bottom}, 0, 19000);
+    EXPECT(lower && lower->shoesCleared == player);
+    h.accept(std::move(*lower));
+    const Rows base{ring, bikini, bottom};
+    for (auto route : {preview, confirm}) {
+        for (auto extra : {highTop, teal, trainer, boots}) {
+            for (auto pick : {meshTop, shrug, tank, coat, shorts, dress}) {
+                auto result = plan(h, player, route, base, {ring, bottom, pick, extra, bikini}, 0, 28000);
+                EXPECT(result && same(result->rows, {ring, bottom, pick, bikini}));
+                EXPECT(result->edits.size() == 1 && result->edits[0].remove_item == extra.item &&
+                       result->edits[0].remove_fit == extra.fit);
+            }
+            auto direct = plan(h, player, route, base, {ring, bottom, extra, bikini}, 0, 28000);
+            EXPECT(direct && same(direct->rows, {ring, bottom, extra, bikini}));
+            auto outfit = plan(h, player, route, base, {ring, bottom, tank, shorts, extra, bikini}, 0, 28000);
+            EXPECT(outfit && same(outfit->rows, {ring, bottom, tank, shorts, extra, bikini}));
+        }
+    }
+    auto normal = plan(h, player, confirm, base, {ring, bottom, shrug, teal, bikini}, 0, 29000);
+    EXPECT(normal && normal->shoesCleared == player && !any(normal->rows, footwear));
+    h.accept(std::move(*normal));
+    Rows withTop{ring, bikini, bottom, shrug};
+    auto choose = plan(h, player, confirm, withTop, {ring, bikini, bottom, shrug, teal}, 0, 30000);
+    EXPECT(choose && !choose->shoesCleared && any(choose->rows, footwear));
+    h.accept(std::move(*choose));
+    EXPECT(!h.shoesCleared);
+}
 void history() {
     History h;
     Rows outfit{bottom, bikini, shrug, shorts};
@@ -253,6 +294,7 @@ int main() {
     try {
         catalogue();
         actions();
+        footwearReplay();
         history();
         atomicity();
         streaming();

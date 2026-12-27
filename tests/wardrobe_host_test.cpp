@@ -18,6 +18,7 @@ void test(bool value, int line) {
 constexpr auto shirt = classify(1, 0xe0e0ab92, standard, 0x3f50f104).row;
 constexpr auto bra = classify(1, 0x76d331dc, standard, 0xa997270c).row;
 constexpr auto shoes = classify(1, 0x509d9c53, standard, 0xd7c6badd).row;
+constexpr auto runners = classify(1, 0x7e861573, 0x1e2f0834, 0xd7c6badd).row;
 constexpr auto dress = classify(1, 0x07e3474a, standard, 0xe067789f).row;
 constexpr auto baseLayer = classify(1, bottomDefault, standard, 0x768bc00a).row;
 constexpr auto bottom = classify(1, 0x77eeec25, standard, 0x768bc00a).row;
@@ -26,7 +27,7 @@ struct Inputs {
     bool corrupt{}, lostFit{};
     bool parse(const Snapshot& raw, Rows& clothes) const {
         for (auto item : raw)
-            for (auto r : {shirt, bra, shoes, dress, baseLayer, bottom})
+            for (auto r : {shirt, bra, shoes, runners, dress, baseLayer, bottom})
                 if (r.item == item.item && r.fit == item.fit) clothes.push_back(r);
         return true;
     }
@@ -107,6 +108,16 @@ void runService() {
     EXPECT(f.submit(confirm, {dress, shoes}, {dress}, {dress}, shoes.item));
     f.service.leave();
     EXPECT(!f.service.history.state.evidence());
+    // The automatic shoe can have a completely different item and fit from
+    // the pair removed. Both confirmation and preview must restore the bra.
+    EXPECT(f.submit(confirm, {bra, runners}, {bra}, {bra}, runners.item));
+    f.now += 30000;
+    EXPECT(f.submit(preview, {bra}, {shirt, shoes}, {shirt, bra}));
+    EXPECT(f.submit(confirm, {bra}, {shirt, shoes}, {shirt, bra}));
+    EXPECT(f.submit(confirm, {shirt, bra}, {shirt, bra, shoes}, {shirt, bra, shoes}));
+    EXPECT(!f.service.history.shoesCleared);
+    f.service.leave();
+    EXPECT(f.submit(preview, {bra}, {shirt, shoes}, {shirt, shoes, bra}));
     EXPECT(f.submit(Route::hydrate, {}, {bra, shirt}, {bra, shirt}));
     EXPECT(!f.submit(Route::hydrate, {}, {shirt}, {shirt}));
     f.owned = false;
