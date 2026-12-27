@@ -1,6 +1,6 @@
 # Making a ViceFramework pack
 
-Open [Pack Studio](../studio/index.html) from a local copy of the complete `studio` folder in a modern browser. Use **Open JSON** to edit a manifest, **Export JSON** to save `wardrobe.json` separately, or **Build ZIP** to check your exported models and package them with the current manifest. The editor previews the product label. The game renders the model.
+Open [Pack Studio](../studio/index.html) from a local copy of the complete `studio` folder in a modern browser. Use **Open JSON** to edit a manifest, **Export JSON** to save `wardrobe.json` separately, or **Build ZIP** to check your exported models and package them with the current manifest. The editor previews the product label. Use [Layering and Outfit](layering.md) to set where each piece belongs and try combinations. The game renders the model.
 
 ## Your first original garment
 
@@ -118,7 +118,8 @@ To check collisions across a collection, put each namespace directory directly u
 | `items[].id` | Permanent lowercase token, unique in the pack. Each finish gets a distinct key. |
 | `actor` | `lucia` or `jason`. Use templates and donors made for that actor and clothing layer. |
 | `name` and `finish` | Distinct visible labels, 1–64 UTF-8 bytes each. No padding or control characters. |
-| `template` | Stock wearable item ID. Determines the purchase template, clothing layer and fitting behavior. |
+| `template` | Stock wearable item ID. Determines the purchase template, physical slot and fitting behavior. |
+| `layer` | Optional [clothing layer](layering.md). Omit for automatic placement. Explicit values require 0.3.0 or later. |
 | `price` | Whole dollars from 1 to 10,000,000. |
 | `shop.supplier` | Inclusion rule for the retailer that can sell the new item. |
 | `shop.rack` | Retail category containing the stock anchor. |

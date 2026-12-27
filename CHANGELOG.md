@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 · Unreleased
+
+- Set a garment’s layer in Pack Studio. See its role in the item list and fix a mismatched template before exporting. Automatic placement leaves the layer field out of new manifests.
+- Use **Outfit** to try different combinations in the editor. The preview leaves the export unchanged. The new example includes swim separates, a wrap top and cutoffs.
+- The validator and both adapters check layer assignments. An item keeps its product ID when its layer changes.
+- Wardrobe integrations can look up a listed garment and request a plan to combine compatible layers or remove a checked piece. The plan keeps the player’s choices separate from bundled items and previous outfits.
+- [Layering guide](docs/layering.md) explains the seven choices, the adapter requirement and which fit checks still need the game.
+
 ## 0.2.0 · 26 December 2026
 
 **Check your model, package it and install it.** Pack Studio now builds a clothing ZIP in the browser. The VISE adapter also discovers packs in active VISE packages and can list a garment supplied by another plugin.

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const exec = require('node:child_process').execFileSync;
+require('../studio/racks.js');
 require('../studio/format.js');
 require('../studio/archive.js');
 const api = globalThis.VicePack;
@@ -70,6 +71,12 @@ async function equivalent(pack, large = true) {
     assert.equal(blob.type, 'application/zip');
     const actual = Buffer.from(await blob.arrayBuffer());
     const target = path.join(root, 'expected.zip');
+    const report=exec(cli,['inspect',dir],{encoding:'utf8'}).split(/\r?\n/);
+    for(const x of pack.items){
+      const sku=api.productId(pack.namespace,x), role=api.placement(x).actual||'auto';
+      assert.ok(report.some(s=>s.includes('['+sku+']')&&s.endsWith(' / layer '+role)),
+        'CLI and Studio disagree for '+x.template+' on '+role);
+    }
     exec(cli, ['pack', dir, target]);
     assert.ok(actual.equals(fs.readFileSync(target)), 'Studio differs from CLI for '+pack.namespace);
     assert.ok(actual.equals(Buffer.from(await (await zip.build(pack, rows)).arrayBuffer())));
@@ -98,7 +105,20 @@ async function main() {
   assert.equal(new Set(spec.files.map(f => f.id)).size, 1);
   assert.equal(spec.prefix, 'plugins/ViceFramework/packs/example.original/');
   assert.equal(spec.filename, 'example.original.zip');
-  for (const name of ['original','tailor','imports','resident','finishes']) {
+  // Cross-check every known template in both directions. An explicit
+  // assignment must validate, and automatic must infer the same layer.
+  const cuts=[...globalThis.ViceRacks,...Object.entries(globalThis.ViceLayerAliases)
+    .map(([id,role])=>['lucia','','','0059FB7F','6B1C6491',id,role])];
+  for(let n=0;n<cuts.length;n+=24){
+    const choices=api.create();
+    choices.items=cuts.slice(n,n+24).map(([actor,,,supplier,rack,anchor,layer],i)=>({
+      ...api.create().items[0],id:'item_'+i,actor,template:anchor,shop:{supplier,rack,anchor},layer,
+    }));
+    await equivalent(choices,false);
+    for(const row of choices.items)delete row.layer;
+    await equivalent(choices,false);
+  }
+  for (const name of ['original','tailor','imports','resident','finishes','layers']) {
     const p = example(name);
     p.author = 'Atelier d’été · 夕';
     const result = await equivalent(p);

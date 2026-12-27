@@ -11,6 +11,9 @@ for (const [,file] of scripts.matchAll(/<script defer src="([^"]+)"/g))
 require('../studio/format.js');
 require('../studio/racks.js');
 const api = globalThis.VicePack;
+const layerSchema=require('../schema/wardrobe.v1.schema.json').$defs.item.properties.layer;
+assert.deepEqual(layerSchema.enum,Object.keys(api.layers));
+assert.equal(layerSchema.default,'auto');
 const root = path.join(__dirname,'..','examples');
 const cli = process.argv[2];
 const examples = fs.readdirSync(root).filter(n=>n.startsWith('example.'));
@@ -42,6 +45,90 @@ for (const [actor,shop,category,supplier,rack,anchor] of globalThis.ViceRacks){
   x.actor=actor;x.template=anchor;x.shop={supplier,rack,anchor};
   assert.deepEqual(api.validate(p),[]);
 }
+// An outfit is a temporary projection of this actor's garments. Every
+// order of selection and removal must work without changing the source.
+const outfit=api.read(fs.readFileSync(path.join(root,'example.layers','wardrobe.json'),'utf8'));
+const originalOutfit=api.serialize(outfit);
+const [swimTop,wrap,swimBottom,shorts]=outfit.items;
+function orders(rows){
+  if(!rows.length)return [[]];
+  return rows.flatMap(x=>orders(rows.filter(y=>y!==x)).map(rest=>[x,...rest]));
+}
+const combinations=orders(outfit.items);
+for(const sequence of combinations){
+  const dressed=sequence.reduce(api.tryLayer,[]);
+  assert.deepEqual(dressed,sequence);
+  for(const order of combinations){
+    let picks=dressed;
+    for(const row of order){
+      const rest=picks.filter(x=>x!==row);
+      picks=api.tryLayer(picks,row);
+      assert.deepEqual(picks,rest);
+    }
+    assert.equal(picks.length,0);
+  }
+}
+const dress={...wrap,layer:'one_piece',template:'07E3474A',shop:{anchor:'07E3474A'}};
+const jacket={...wrap,layer:'outerwear',template:'26ACDD66',shop:{anchor:'26ACDD66'}};
+const other={...swimTop,finish:'Mint'};
+const otherActor={...shorts,actor:'jason',template:'0B740801',shop:{anchor:'0B740801'}};
+const clothed=[...outfit.items,jacket,otherActor];
+const set=api.tryLayer(clothed,dress);
+assert.deepEqual(set,[swimTop,swimBottom,jacket,otherActor,dress]);
+assert.deepEqual(api.tryLayer(set,shorts),[swimTop,swimBottom,jacket,otherActor,shorts]);
+assert.deepEqual(api.tryLayer(set,wrap),[swimTop,swimBottom,jacket,otherActor,wrap]);
+assert.deepEqual(api.tryLayer(set,other),[swimBottom,jacket,otherActor,dress,other]);
+assert.deepEqual(api.tryLayer(set,{...other,layer:'top'}),set);
+assert.deepEqual(api.tryLayer(set,{template:'99124422',shop:{anchor:'99124422'}}),set);
+const hat={...wrap,layer:'accessory',template:'258122D1',shop:{anchor:'258122D1'}};
+const shoe={...hat,template:'2837B2DA',shop:{anchor:'2837B2DA'}};
+const heel={...shoe,template:'2837b2da'};
+assert.deepEqual(api.tryLayer([hat,shoe],heel),[hat,heel]);
+assert.equal(api.serialize(outfit),originalOutfit);
+const layerPack=api.create(), sample=layerPack.items[0];
+assert.equal(api.placement(sample).actual,'bottom');
+assert.equal(Object.hasOwn(sample,'layer'),false);
+for(const [id,layer] of Object.entries(globalThis.ViceLayerAliases)){
+  const copy=api.create(), row=copy.items[0];
+  row.template=id.toLowerCase(); row.shop.anchor=id;
+  assert.equal(api.placement(row).actual,layer);
+  row.layer='accessory';
+  assert.ok(api.placement(row).error);
+}
+for (const layer of Object.keys(api.layers).filter(k=>k!=='auto'))
+  assert.ok(globalThis.ViceRacks.some(r=>r[0]==='lucia' && r[6]===layer));
+for (const [actor,,,supplier,rack,anchor,layer] of globalThis.ViceRacks){
+  const copy=api.create(),row=copy.items[0];
+  Object.assign(row,{actor,template:anchor,shop:{supplier,rack,anchor}});
+  assert.equal(api.placement(row).actual,layer);
+  const old=api.productId(copy.namespace,row);
+  for(const key of Object.keys(api.layers)){
+    row.layer=key;
+    assert.equal(api.validate(copy).length===0,key==='auto'||key===layer);
+    assert.equal(api.productId(copy.namespace,row),old);
+  }
+  row.layer=layer;
+  const n=api.duplicate(copy,0);
+  assert.equal(copy.items[n].layer,layer);
+  assert.equal(api.read(JSON.stringify(copy)).items[0].layer,layer);
+}
+for(const bad of ['','upper','__proto__',null,false,[],{},7,'constructor','under_top ']){
+  sample.layer=bad;
+  assert.ok(api.validate(layerPack).length);
+  assert.throws(()=>api.read(JSON.stringify(layerPack)));
+}
+sample.layer='auto';
+const canonical=api.read(JSON.stringify(layerPack));
+assert.equal(Object.hasOwn(canonical.items[0],'layer'),false);
+for(const shop of [null,{},[],false,undefined]){
+  const broken=api.create();
+  broken.items[0].shop=shop;
+  assert.ok(api.validate(broken).length);
+  assert.throws(()=>api.read(JSON.stringify(broken)),/shop fields/);
+}
+sample.layer='under_bottom';
+assert.equal(api.placement(sample).suggestion[5],'6C1C0671');
+assert.equal(sample.template,'DF709AA2');
 const pack=api.create();
 assert.deepEqual(api.validate(pack),[]);
 assert.deepEqual(api.files(pack),['wardrobe.json', 'models/vf_atelier_tidal_wrap.zdd',

@@ -93,6 +93,8 @@ def main():
                 exports = interfaces(package.read(entry))
                 if "CreatorKit" in archive:
                     assert entry == "ViceFramework.exe" and not exports
+                    for path in ("docs/layering.md", "include/viceframework_wardrobe.h"):
+                        assert package.read(path) == (ROOT / path).read_bytes()
                     assert "studio/index.html" in files and "schema/wardrobe.v1.schema.json" in files
                     for asset in (ROOT / "studio").iterdir():
                         if asset.suffix in {".js", ".css", ".html"}:
@@ -102,11 +104,12 @@ def main():
                         n for n in source_names if n.startswith("examples/") and n.endswith("/wardrobe.json")
                     }
                 else:
+                    layer_api = {"vf_layer_lookup_v1", "vf_layer_plan_v1"}
                     if "Standalone" in archive:
-                        assert entry == "mods/ViceFramework.dll" and exports == {"bbc_mod_init"}
+                        assert entry == "mods/ViceFramework.dll" and exports == layer_api | {"bbc_mod_init"}
                     else:
                         assert entry == "plugins/ViceFramework.asi"
-                        assert exports == {"vise_plugin_init", "vise_plugin_shutdown"}
+                        assert exports == layer_api | {"vise_plugin_init", "vise_plugin_shutdown"}
                     assert "plugins/ViceFramework/packs/" in files
                     assert not any(n.endswith("wardrobe.json") for n in files)
                 prefix = "" if "CreatorKit" in archive else "plugins/ViceFramework/"

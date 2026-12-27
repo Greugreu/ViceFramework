@@ -1,0 +1,56 @@
+# Choose where a garment fits
+
+Open **Pack Studio → Layering** for the selected item. **Automatic** uses the template and shop anchor. With a known template, Studio shows the detected layer. If you type a custom ID, the game checks its physical slot when the adapter registers the garment.
+
+**Try the four-piece example.** Open [example.layers](../examples/example.layers/wardrobe.json) in Pack Studio. It contains two swim pieces, a wrap top and cutoffs, each with a separate product key. Add your own three model files per garment. The example contains no game assets.
+
+For example, to sell a cropped top and a bikini top separately, create two items with different item keys. Set the first to **Top** and choose **De’Luge Swimwear / Crop Tops**. Set the second to **Inner top** and choose **De’Luge Swimwear / Bikini Tops**. Each gets its own price, model and product ID. In a wardrobe with a compatible layer integration, the player can change the bikini while keeping the cropped top.
+
+| Studio choice | `layer` value | Typical use |
+| --- | --- | --- |
+| Automatic | Omit the field | Infer placement from the template |
+| Inner top | `under_top` | Bras, bandeaus and bikini tops |
+| Top | `top` | Shirts, tanks and shrugs |
+| Outerwear | `outerwear` | Jackets or coats over a compatible shirt |
+| Inner bottom | `under_bottom` | Underwear and bikini bottoms |
+| Bottom | `bottom` | Skirts, shorts and pants |
+| One-piece | `one_piece` | Dresses, jumpsuits and swimsuits covering both halves |
+| Accessory | `accessory` | Keep the original shoe, hat or accessory slot |
+
+**Fix a mismatch.** If the template or shop anchor belongs to a different layer, select a compatible preset or use the suggested button to change both IDs. Review the store, cut and fit IDs before building the ZIP. A suggestion takes effect only when you click it. For custom references, check that the actor, rack, template and donor all belong together.
+
+## Plan an outfit
+
+Open **Outfit** beside **Pack files**. Click pieces to add them. Click a checked piece again to remove just that piece. Try the swim top and cutoffs in the example, then add the wrap and swim bottoms. Removing the wrap leaves both swim pieces and the cutoffs selected.
+
+- Each actor has a separate preview. Choose an item for that actor in the item list to see it.
+- Selecting another finish for the same layer replaces the first. A one-piece takes the place of a top and bottom together. A jacket can stay over it.
+- Accessories can use separate slots. Studio treats two accessories on the same template as alternatives. The game checks other slot and fit restrictions.
+- **Clear** resets the preview for this character. Preview choices never change the exported items or set a player's outfit.
+
+A custom template that Studio cannot classify needs an explicit layer to participate in the preview. Use **Automatic** if you prefer the runtime to decide. You can still build that pack.
+
+## Save and share
+
+The optional field sits on the item beside `template`. For example, a top can use `"template": "2EE664F4"` and `"layer": "top"`. Duplicating the item copies its layer. Changing the layer keeps its product ID. Check the rig and any custom fits again after changing the template.
+
+Use the 0.3.0 development Creator Kit and a matching adapter for explicit layers, including an explicit `"layer": "auto"`. The public 0.2.0 parser rejects unknown fields. Choose **Automatic** in Studio to omit the field on export for older players. Studio also omits a hand-written `"layer": "auto"` when you reopen and export the pack. Existing v1 packs need no conversion.
+
+## What the wardrobe can do
+
+Both adapters list the role of each registered item. A compatible wardrobe host uses ViceFramework’s planner to keep compatible clothing in either selection order and to remove a checked garment without adding its predecessor. The host supplies the player’s confirmed action. Previewing a row must never count as a selection.
+
+Installing the adapter alone gives you pack validation, registration and the planning interface. The live wardrobe integration is being tested separately. The game still controls unsupported menus, item ownership, saving and any minimum clothing rules. Two garments cannot use the same physical slot. A layer label cannot split geometry or guarantee a good fit.
+
+For custom outfits, export the pieces separately and leave any optional straps or inserts on the piece that owns them. Check coverage in motion, in the wardrobe mirror and at different distances. A custom model can share a template with a stock garment while using a different mesh.
+
+## Host integration
+
+Use [the C header](../include/viceframework_wardrobe.h) with one loaded adapter. Resolve both exports from the same module. Keep it loaded while calling them. The API deals only in values.
+
+1. Call `vf_layer_lookup_v1` with the product ID. A successful response identifies its actor, template, anchor, physical slot and layer. A zero cut means the geometry is unknown. Use a host’s own verified catalog for stock garments.
+2. Submit only clothing rows from the current and proposed outfits to `vf_layer_plan_v1`. Set `eligible` only for pieces that can be carried from the previous outfit. Include the precise bundled item on the outer row when known. Group zero means the host must verify groups later.
+3. For an ordinary change use `VF_LAYER_COMPOSE` and selected ID zero. For a confirmed removal send `VF_LAYER_REMOVE` and the checked product ID. A missing snapshot, an empty outfit and an unchanged outfit are distinct states.
+4. On `VF_LAYER_REJECT`, discard the entire plan. On `VF_LAYER_KEEP`, retain the incoming set. On `VF_LAYER_CHANGE`, verify the actor, snapshot, ownership, fits and conflicts again. Apply the whole set to the temporary request or roll it back. Keep saved outfits, body data and unrelated slots outside the transaction.
+
+The ABI accepts at most 32 clothing rows per snapshot and returns up to seven edits. Calls do not equip anything directly. Run the tests in [the test guide](testing.md) before integrating a new host.

@@ -6,9 +6,11 @@
 
 Your mesh defines the garment's shape. Export it as a rigged, game-compatible model and describe it in `wardrobe.json`. ViceFramework registers the model under its own name, assigns a stable product ID and adds a separate shop listing, price and wardrobe entry. The stock clothing stays available. A pack can contain one original design, several different shapes or optional finishes that share a mesh.
 
-**0.2.0 technical preview** · [Changelog](CHANGELOG.md) · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
+**0.3.0 technical preview** · Unreleased · [Changelog](CHANGELOG.md) · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
 
-### [Download ViceFramework 0.2.0](https://github.com/Greugreu/ViceFramework/releases/tag/v0.2.0)
+**Layering in this branch** · [Choose a layer in Pack Studio](docs/layering.md) for each garment. Automatic placement keeps existing v1 packs compatible. Explicit layers require the development adapter. A wardrobe integration uses the same layer rules for preview, wear and removal.
+
+### [Latest published build · ViceFramework 0.2.0](https://github.com/Greugreu/ViceFramework/releases/tag/v0.2.0)
 
 - **[Creator Kit](https://github.com/Greugreu/ViceFramework/releases/download/v0.2.0/ViceFramework-0.2.0-CreatorKit-win64.zip)** — Check exported models and build an installable ZIP in Pack Studio. [Start with an original garment](docs/pack-format.md#your-first-original-garment).
 - **[VISE adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.2.0/ViceFramework-0.2.0-VISE-win64.zip)** — Use with VISE 1.0.0. Also listed on [VISE Mods](https://vise.website/mod/viceframework-vise).
@@ -59,6 +61,7 @@ Open [`studio/index.html`](studio/index.html) from an extracted checkout or Crea
 - Choose **Original model** and a character, shop preset and stock template for the intended clothing layer. The template supplies fit rules and default surface data. Your exported mesh supplies the silhouette.
 - Pick a unique model key for each new shape. Pack Studio lists the exact filenames to use. Supply the base, `+hi` and `+lo` levels for each model.
 - For a second design, choose **Add item** and give it a different model key. To offer another finish of the same cut, choose **Variant** and use a compatible material kit.
+- In the development kit, set **Clothing layer** for each item or leave it on **Automatic**. Open **Outfit** to try [four independent pieces](examples/example.layers/wardrobe.json) in either order. The preview stays in Studio.
 - Select **Build ZIP**. Drop your exported ZDDs or choose the models folder. The [file checks](docs/pack-format.md#check-models-and-build-a-zip) show the expected internal ID for each shape. You can reselect just one corrected file.
 - Choose **Download ZIP**. The ZIP includes the current `wardrobe.json` and each required level once. Players extract it at the VODKA root with one adapter installed.
 
@@ -69,7 +72,7 @@ Open [`studio/index.html`](studio/index.html) from an extracted checkout or Crea
 .\ViceFramework.exe pack .\atelier.tidal .\atelier.tidal.zip
 ```
 
-![Pack Studio showing the original Flight Jacket example, its Nola listing and the three required ZDD files](docs/assets/studio.png)
+![Pack Studio showing the Top layer on a wrap and four independently selected outfit pieces](docs/assets/studio.png)
 
 Pack Studio edits item definitions and previews the label. Export and rig the mesh in your own tools. The direct model path accepts loose B1 ZDDs. A `.blend`, FBX or GLB file needs a separate export step. Modmee users can instead reference an existing, loaded Garment Studio entry.
 

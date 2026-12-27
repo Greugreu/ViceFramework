@@ -15,8 +15,8 @@ VERSION = re.search(
 ).group(1)
 PREFIX = f"ViceFramework-{VERSION}-"
 EDITOR = ("index.html", "style.css", "app.js", "format.js", "racks.js", "archive.js", "builder.js")
-SAMPLES = ("example.finishes", "example.imports", "example.original", "example.resident", "example.tailor")
-GUIDES = ("pack-format.md", "compatibility.md", "testing.md", "assets/studio.png", "assets/build.png", "assets/kofi.svg")
+SAMPLES = ("example.finishes", "example.imports", "example.layers", "example.original", "example.resident", "example.tailor")
+GUIDES = ("layering.md", "pack-format.md", "compatibility.md", "testing.md", "assets/studio.png", "assets/build.png", "assets/kofi.svg")
 PLUGINS = "plugins/ViceFramework/"
 SOURCE_NAME = "ViceFramework-source.zip"
 SOURCE_LIST = "tools/source-files.txt"
@@ -70,7 +70,7 @@ def notices(files, source, root=""):
 def creator(build, source):
     files = {}
     notices(files, source)
-    for name in ["README.md", "schema/wardrobe.v1.schema.json"]:
+    for name in ["README.md", "schema/wardrobe.v1.schema.json", "include/viceframework_wardrobe.h"]:
         files[name] = checked_file(ROOT / name)
     for folder, entries in [("studio", EDITOR), ("docs", GUIDES)]:
         for name in entries:
@@ -86,6 +86,9 @@ def creator(build, source):
         "Open studio/index.html in your browser. The editor works offline.\r\n"
         "For a new mesh, open examples/example.original/wardrobe.json in Pack Studio.\r\n"
         "Choose Original model and supply your own rigged base, +hi and +lo ZDDs.\r\n"
+        "Choose a clothing layer or leave Automatic selected. See docs/layering.md.\r\n"
+        "Open examples/example.layers/wardrobe.json, then choose Outfit to try four pieces.\r\n"
+        "Preview choices stay in Studio. Explicit layers require a 0.3.0 adapter.\r\n"
         "Use Build ZIP to check the files, then Download ZIP for an installable pack.\r\n"
         "Use Export JSON to save the manifest on its own.\r\n"
         "See docs/pack-format.md for the model requirements and naming rules.\r\n"
@@ -105,7 +108,7 @@ def runtime(build, name, source):
     )
     files = {}
     notices(files, source, PLUGINS)
-    files[folder + filename] = binary(build / filename, exports)
+    files[folder + filename] = binary(build / filename, (*exports, "vf_layer_plan_v1", "vf_layer_lookup_v1"))
     files[PLUGINS + "packs/"] = b""
     note = (
         "VODKA loads mods/ViceFramework.dll. Use this build without VISE.\r\n"
@@ -127,7 +130,8 @@ def runtime(build, name, source):
         "vise_item_preload.txt before testing. Do not remove packs while equipped.\r\n"
         "Before a switch, close the game and move the old adapter outside its loader folder.\r\n"
         "Keep packs and the shared preload file in place. See the compatibility guide.\r\n"
-        f"https://github.com/Greugreu/ViceFramework/blob/v{VERSION}/docs/compatibility.md\r\n"
+        "The adapter reports garment layers. In-game combinations need a compatible wardrobe host.\r\n"
+        "The included source ZIP contains docs/compatibility.md and docs/layering.md.\r\n"
     ).encode()
     return files
 

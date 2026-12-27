@@ -204,6 +204,7 @@ template <class Engine> class StoreHost final : public Host {
     StoreHost(const Bridge& h, Engine& game, const Pack& pack, const fs::path& plugins, Models& models,
               Stream& stream, Dependencies deps)
         : h_(h), game_(game), pack_(pack), plugins_(plugins), models_(models), stream_(stream), deps_(deps) {}
+    U physicalSlot() const noexcept { return garment_.id() ? garment_.layer() : resident_.layer(); }
     Verdict stage(const Item& x) override {
         need(h_.base && game_.base == h_.base && x.pack == pack_.id, "unexpected host or pack identity");
         if (deps_.standaloneSwimwear && x.sale.supplier == swimwear) {
@@ -228,6 +229,8 @@ template <class Engine> class StoreHost final : public Host {
             if (!layer || !layerOf(h_, x.sale.anchor)) return Verdict::later("waiting for clothing layers");
             need(layerOf(h_, x.sale.anchor) == layer,
                  "template and shop anchor use different clothing layers");
+            need(compatibleLayer(x.layer, x.base, x.sale.anchor, layer),
+                 "clothing layer conflicts with the live template slot");
             if (external_) {
                 auto extLayer = layerOf(h_, external_);
                 if (!extLayer) return Verdict::later("waiting for resident kit " + code(external_));

@@ -47,6 +47,54 @@ globalThis.VicePack = (() => {
   const exact=(obj,keys)=>obj && typeof obj==='object' && !Array.isArray(obj) &&
     Object.keys(obj).sort().join('\0')===keys.split(' ').sort().join('\0') &&
     keys.split(' ').every(k=>Object.hasOwn(obj,k));
+  const layers = Object.freeze({
+    auto:Object.freeze(["Automatic","Choose a garment template to infer its layer."]),
+    under_top:Object.freeze(["Inner top","Wear this bra or bikini top under a compatible shirt."]),
+    top:Object.freeze(["Top","Keep a chosen bra or bikini top when this garment is worn."]),
+    outerwear:Object.freeze(["Outerwear","Use a coat or jacket template over compatible tops."]),
+    under_bottom:Object.freeze(["Inner bottom","Wear this underwear or swimwear under compatible bottoms."]),
+    bottom:Object.freeze(["Bottom","Keep chosen underwear or swimwear under pants, a skirt or shorts."]),
+    one_piece:Object.freeze(["One-piece","Use both halves for a dress, jumpsuit or swimsuit. Keep compatible layers underneath."]),
+    accessory:Object.freeze(["Accessory","Keep the template’s footwear or accessory slot independent of clothing."]),
+  });
+  function layerOf(key){
+    if(!hex(key))return;
+    const id=key.toUpperCase();
+    return (globalThis.ViceRacks||[]).find(r=>r[5]===id)?.[6]||globalThis.ViceLayerAliases?.[id];
+  }
+  function placement(x){
+    if(!x||!x.shop)return {error:'Choose a template and shop anchor.'};
+    const target=Object.hasOwn(x,'layer')?x.layer:'auto';
+    if(typeof target!=='string'||!Object.hasOwn(layers,target))return {error:'Choose a valid clothing layer.'};
+    const cut=layerOf(x.template), anchor=layerOf(x.shop.anchor);
+    const known=cut||anchor;
+    const incompatible=cut&&anchor&&cut!==anchor;
+    const actual=target==='auto'?known:target;
+    const conflict=incompatible||(known&&known!==actual);
+    const suggestion=(conflict||(!known&&actual&&(!hex(x.template)||!hex(x.shop.anchor))))&&(globalThis.ViceRacks||[]).find(r=>r[0]===x.actor&&r[6]===actual);
+    const error=incompatible?'Choose a template and shop anchor for the same layer.':
+      conflict?'This template or anchor uses '+layers[known][0]+'. Choose a matching rack or change the layer.':'';
+    return {actual,known,conflict,suggestion,error};
+  }
+  // An outfit is an editor-only set of alternatives. Never persist one
+  // person's test choices in the products another player will install.
+  function tryLayer(selected,x){
+    const target=placement(x);
+    if(target.error||!target.actual)return selected;
+    if(selected.includes(x))return selected.filter(other=>other!==x);
+    const replaces=(other)=>{
+      if(other.actor!==x.actor)return false;
+      const role=placement(other).actual;
+      if(role===target.actual){
+        // Accessories can have different physical slots. Only a matching
+        // template is evidence of a shared one in an offline pack.
+        return role!=='accessory'||x.template.toUpperCase()===other.template.toUpperCase();
+      }
+      const separate=key=>key==='top'||key==='bottom';
+      return (target.actual==='one_piece'&&separate(role))||(role==='one_piece'&&separate(target.actual));
+    };
+    return [...selected.filter(other=>!replaces(other)),x];
+  }
   function validate(p) {
     const issues=[];
     if(!exact(p,'version namespace author items') || p.version!==1 || !Array.isArray(p.items))
@@ -57,13 +105,16 @@ globalThis.VicePack = (() => {
     const ids=new Set(), names=new Set(), sources=[];
     p.items.forEach((x,index)=>{
       const err=msg=>issues.push('Item '+(index+1)+' · '+msg);
-      if(!exact(x,'id actor name finish template price shop source') ||
+      if(!(exact(x,'id actor name finish template price shop source') ||
+           exact(x,'id actor name finish template price shop source layer')) ||
          !exact(x.shop,'supplier rack anchor')) return err('Check the item and shop fields.');
       if(!safe(x.id))err('Use a lowercase item key of 1–24 characters starting with a letter.');
       if(!title(x.name)||!title(x.finish)||x.name===x.finish)err('Give the name and finish distinct labels up to 64 UTF-8 bytes.');
       if(!['lucia','jason'].includes(x.actor))err('Select an actor.');
       if(!Number.isInteger(x.price)||x.price<1||x.price>10000000)err('Set a whole dollar price from 1 to 10,000,000.');
       if(![x.template,...Object.values(x.shop)].every(hex))err('Use eight hexadecimal digits for each catalog ID.');
+      const layerIssue=placement(x).error;
+      if(layerIssue)err(layerIssue);
       sources.push(x.template,x.shop.anchor);
       if(safe(x.id)&&namespace(p.namespace)){
         const key=productId(p.namespace,x);
@@ -124,6 +175,9 @@ globalThis.VicePack = (() => {
     }
     const errors=validate(data);
     if(errors.length)throw Error(errors[0]);
+    // The automatic choice has no field, even when importing an explicit
+    // "auto" from a hand-authored file. Legacy adapters reject extra keys.
+    for(const row of data.items)if(row.layer==='auto')delete row.layer;
     return data;
   }
   function create(){
@@ -140,5 +194,5 @@ globalThis.VicePack = (() => {
     p.items.push(x);
     return p.items.length-1;
   }
-  return {id,productId,hash,serialize,validate,read,models,files,create,duplicate,hex,namespace,safe};
+  return {id,productId,hash,serialize,validate,read,models,files,create,duplicate,hex,namespace,safe,layers,placement,tryLayer};
 })();

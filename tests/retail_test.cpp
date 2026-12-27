@@ -336,6 +336,11 @@ void schedule() {
     Sim s(plugins);
     auto packs = readPacks(s.h, plugins);
     CHECK(packs.count() == 5);
+    vf_layer_profile_v1 profile{};
+    for (auto& x : packs.packs[0].items) {
+        CHECK(!layers.get(x.sku, profile));
+        x.layer = Layer::top;
+    }
     {
         Catalog<Sim> catalog(s.h, plugins, packs, {false, false, true}, s, s.stream);
         for (ULONGLONG now = 10; now < 2000; now += 50) {
@@ -344,13 +349,23 @@ void schedule() {
             CHECK(s.inserts() - before <= 2);
         }
         CHECK(s.inserts() == 4 && s.preloads() == 4 && s.labels() == 8 && s.stream.adds == 3);
+        // A pending dependency does not publish an active profile.
+        CHECK(!layers.get(packs.packs[0].items.front().sku, profile));
         s.add(picture, 0, 66, 79);
         for (ULONGLONG now = 2000; now < 9000; now += 50)
             catalog.tick(now);
         CHECK(s.inserts() == 5 && s.preloads() == 5 && s.labels() == 10 && s.stream.adds == 3);
-        for (const auto& x : packs.packs[0].items)
+        for (const auto& x : packs.packs[0].items) {
             s.verify(x);
+            CHECK(layers.get(x.sku, profile));
+            CHECK(profile.abi == VF_LAYER_ABI && profile.actor == 1 && profile.item == x.sku);
+            CHECK(profile.base == cut && profile.anchor == cut && profile.slot == testLayer);
+            CHECK(profile.layer == VF_LAYER_TOP);
+            CHECK(profile.cut == (x.source == Source::restyle ? cut : x.source == Source::kit ? artist : 0));
+        }
     }
+    for (const auto& x : packs.packs[0].items)
+        CHECK(!layers.get(x.sku, profile) && !profile.item);
     CHECK(!s.labels() && s.logs.find("incomplete rollback") == s.logs.npos);
     s.verifyOriginals();
     for (const auto& x : packs.packs[0].items)
@@ -373,6 +388,41 @@ void schedule() {
     Product shadowed(collision, bad, 0, {false, false, true, &ids});
     shadowed.run();
     CHECK(shadowed.phase() == Phase::failed && !collision.inserts());
+}
+void layerLifecycle() {
+    Workspace w;
+    Sim s(w.path / "plugins");
+    const auto path = s.plugins / "ViceFramework/packs/sample.dunes/wardrobe.json";
+    write(path, pack(product("sample", material)));
+    auto packs = readPacks(s.h, s.plugins);
+    CHECK(packs.count() == 1);
+    auto& x = packs.packs[0].items.front();
+    vf_layer_profile_v1 row{};
+    // A custom template can be unknown offline. A concrete slot mismatch
+    // must block the attempted listing before it touches the store.
+    Sim wrong(w.path / "wrong/plugins");
+    auto inner = [](Sim& game) {
+        for (auto id : {cut, cloth, game.find(cut)->parent})
+            game.find(id)->layer = 0xa997270c;
+    };
+    inner(wrong);
+    x.layer = Layer::bottom;
+    Product invalid(wrong, packs.packs[0]);
+    invalid.run();
+    CHECK(invalid.phase() == Phase::failed && !wrong.preloads() && !wrong.inserts());
+    CHECK(!layers.get(x.sku, row));
+    // Automatic classification resolves the same physical slot once live.
+    x.layer = Layer::automatic;
+    inner(s);
+    Catalog<Sim> catalog(s.h, s.plugins, packs, {false, false, true}, s, s.stream);
+    CHECK(!layers.get(x.sku, row));
+    for (ULONGLONG t = 10; t < 2000; t += 50)
+        catalog.tick(t);
+    if (!layers.get(x.sku, row)) std::cerr << s.logs << "\n";
+    CHECK(layers.get(x.sku, row) && row.layer == VF_LAYER_INNER_TOP && row.slot == 0xa997270c);
+    s.home.list.count = 2;
+    catalog.tick(10000);
+    CHECK(!layers.get(x.sku, row) && !row.item && !s.labels());
 }
 void packages() {
     Workspace w;
@@ -478,6 +528,7 @@ void pluginLocation(const fs::path& path, const fs::path& relative) {
     auto stop = std::bit_cast<vise_plugin_shutdown_fn>(GetProcAddress(handle, "vise_plugin_shutdown"));
     vise_plugin_info_v1 info{};
     CHECK(init && stop && init(&s.api, &info) == VISE_OK && s.turn);
+    checkLayerExports(handle);
     s.turn(nullptr, 0);
     stop(&s.api);
     CHECK(!s.turn && FreeLibrary(handle));
@@ -541,6 +592,7 @@ int wmain(int argc, wchar_t** argv) {
         modmee();
         faults();
         schedule();
+        layerLifecycle();
         providers::sales();
         packages();
         if (argc == 3) {

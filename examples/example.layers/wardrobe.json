@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "namespace": "example.layers",
+  "author": "Example Workshop",
+  "items": [
+    {
+      "id": "reef",
+      "actor": "lucia",
+      "name": "Reef Swim Top",
+      "finish": "Papaya",
+      "layer": "under_top",
+      "template": "2F87AADA",
+      "price": 265,
+      "shop": {
+        "supplier": "0059FB7F",
+        "rack": "880328CF",
+        "anchor": "2F87AADA"
+      },
+      "source": {
+        "type": "model",
+        "fits": {
+          "all": "reef"
+        }
+      }
+    },
+    {
+      "id": "cove",
+      "actor": "lucia",
+      "name": "Cove Wrap Top",
+      "finish": "Black",
+      "layer": "top",
+      "template": "2EE664F4",
+      "price": 310,
+      "shop": {
+        "supplier": "0059FB7F",
+        "rack": "6B1C6491",
+        "anchor": "2EE664F4"
+      },
+      "source": {
+        "type": "model",
+        "fits": {
+          "all": "cove"
+        }
+      }
+    },
+    {
+      "id": "tide",
+      "actor": "lucia",
+      "name": "Tide Swim Bottoms",
+      "finish": "Papaya",
+      "layer": "under_bottom",
+      "template": "6C1C0671",
+      "price": 210,
+      "shop": {
+        "supplier": "0059FB7F",
+        "rack": "E12DA19C",
+        "anchor": "6C1C0671"
+      },
+      "source": {
+        "type": "model",
+        "fits": {
+          "all": "tide"
+        }
+      }
+    },
+    {
+      "id": "jetty",
+      "actor": "lucia",
+      "name": "Jetty Cutoffs",
+      "finish": "Indigo",
+      "layer": "bottom",
+      "template": "7010264D",
+      "price": 425,
+      "shop": {
+        "supplier": "0059FB7F",
+        "rack": "061DBC16",
+        "anchor": "7010264D"
+      },
+      "source": {
+        "type": "model",
+        "fits": {
+          "all": "jetty"
+        }
+      }
+    }
+  ]
+}

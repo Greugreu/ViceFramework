@@ -94,7 +94,7 @@ void members(Value* obj, std::initializer_list<std::string_view> names) {
     }
 }
 Item readItem(Value* v, Pack& pack) {
-    members(v, {"id", "name", "finish", "actor", "template", "price", "shop", "source"});
+    members(v, {"id", "name", "finish", "actor", "template", "price", "shop", "source", "layer"});
     Item x{};
     x.pack = pack.id;
     x.id = field(v, "id", 24);
@@ -113,6 +113,13 @@ Item readItem(Value* v, Pack& pack) {
     x.sale.supplier = keyOf(shop, "supplier");
     x.sale.rack = keyOf(shop, "rack");
     x.sale.anchor = keyOf(shop, "anchor");
+    if (yyjson_obj_get(v, "layer")) {
+        const auto layer = parseLayer(field(v, "layer", 24));
+        need(layer.has_value(), "unknown clothing layer");
+        x.layer = *layer;
+    }
+    need(compatibleLayer(x.layer, x.base, x.sale.anchor),
+         "clothing layer does not match the template or shop anchor");
     auto* src = yyjson_obj_get(v, "source");
     need(src && yyjson_is_obj(src), "missing source object");
     const auto t = field(src, "type");
@@ -291,6 +298,7 @@ Library resolve(std::vector<Pack> in) {
 std::string describe(const Item& x) {
     return x.key() + " [" + code(x.sku) + "] " + actorName(x.actor) + " / " + x.name + " / " + x.finish +
            " / $" + std::to_string(x.sale.price) + " / " + code(x.sale.supplier) + " / " +
-           sourceName(x.source);
+           sourceName(x.source) + std::string(" / layer ") +
+           std::string(layerName(x.layer == Layer::automatic ? inferLayer(x.base, x.sale.anchor) : x.layer));
 }
 } // namespace vf
