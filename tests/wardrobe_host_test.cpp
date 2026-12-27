@@ -229,6 +229,85 @@ struct TestJob {
     P data{};
 };
 static_assert(offsetof(TestJob, count) == 0x114 && offsetof(TestJob, data) == 0x118);
+void wornMirror() {
+    // The F12 stand-in copied 50 items, well after leaving the wardrobe.
+    // Construct an independent actor with synthetic occupied component pages.
+    constexpr Q key = 0xc43f26a3a900d1a0ull, copy = 0xc43f26a395ad3d2eull;
+    constexpr U total = 50;
+    std::vector<B> globals(0xabbeee8 - 0xab56e38 + sizeof(P));
+    const P base = P(globals.data()) - 0xab56e38;
+    alignas(8) B actor[256]{}, model[128]{}, component[640]{};
+    std::array<unsigned short, 39> slots{};
+    std::array<P, 16> pool{};
+    std::array<std::array<P, 16>, (total + 2) / 3> pages{};
+    auto place = [](P dst, auto v) { std::memcpy(reinterpret_cast<void*>(dst), &v, sizeof(v)); };
+    place(base + 0xab56e38, P(actor));
+    place(base + 0xabbeecc, U(slots.size()));
+    place(base + 0xabbeed8, P(slots.data()));
+    place(base + 0xabbeee8, P(pool.data()));
+    place(P(actor) + 0x20, P(model));
+    place(P(actor) + 0x9c, U(0x60000));
+    place(P(model) + 0x60, luciaModel);
+    pool[14] = P(component);
+    pool[15] = sizeof(component);
+    place(P(component) + 0x160, total);
+    Service svc{};
+    svc.base = base;
+    Inputs query;
+    auto grant = std::make_shared<Permit>();
+    EXPECT(grant->build({shirt, bra}, query) && grant->needed());
+    auto proof = std::make_shared<Reissue>();
+    proof->actor = 1;
+    proof->owner = P(actor);
+    proof->visit = svc.epoch;
+    proof->at = 1;
+    std::array<WorkRow, total> rows{};
+    for (U i = 0; i < total; ++i) {
+        auto item = i == 0 ? shirt.item : i == 1 ? bra.item : i;
+        auto slot = i == 0 ? shirt.slot : i == 1 ? bra.slot : 1000 + i;
+        rows[i] = {item, standard, standard, slot, {}};
+        if (!proof->outfit.insert({item, standard})) throw std::runtime_error("Invalid mirror data");
+        auto& page = pages[i / 3];
+        place(P(component) + 0x168 + (i / 3) * 8, P(page.data()));
+        page[1 + 5 * (i % 3)] = P(&rows[i]);
+    }
+    svc.pending.put(key, grant, proof);
+    svc.hasRules = true;
+    svc.leave();
+    TestJob job{};
+    auto issued = rows;
+    std::reverse(issued.begin(), issued.end());
+    job.lookup = copy;
+    job.count = U(issued.size());
+    job.data = P(issued.data());
+    EXPECT(svc.job(P(&job)) == grant && svc.mirrored == 1 && !svc.reissued);
+    EXPECT(!svc.pending.get(copy));
+    rows[2].fit++;
+    EXPECT(!svc.job(P(&job)));
+    rows[2].fit--;
+    rows[3].item++;
+    EXPECT(!svc.job(P(&job)));
+    rows[3].item--;
+    place(P(model) + 0x60, jasonModel);
+    EXPECT(!svc.job(P(&job)));
+    place(P(model) + 0x60, luciaModel);
+    place(P(component) + 0x160, total - 1);
+    EXPECT(!svc.job(P(&job)));
+    place(P(component) + 0x160, total);
+    EXPECT(svc.notWorn == 4);
+    svc.screen.inShop = true;
+    EXPECT(!svc.job(P(&job)));
+    svc.screen.inShop = false;
+    svc.screen.liveActor = 1;
+    EXPECT(!svc.job(P(&job)));
+    svc.screen.liveActor = 0;
+    issued[0].item = 1234;
+    EXPECT(!svc.job(P(&job)));
+    issued[0] = rows.back();
+    EXPECT(svc.job(P(&job)) == grant && svc.mirrored == 2);
+    svc.pending.clear();
+    EXPECT(!svc.job(P(&job)));
+}
 void rebuiltOutfit(Row outside, Row inside, Q originalKey, Q secondKey, Route route, bool composed) {
     Service svc{};
     svc.enabled = true;
@@ -566,6 +645,7 @@ int main() {
         events();
         runService();
         worker();
+        wornMirror();
         // Collection IDs from the two failed wardrobe switches. Body rows
         // are synthetic. A replacement collection may reorder the pieces.
         for (auto route : {preview, confirm})

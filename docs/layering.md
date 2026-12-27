@@ -49,6 +49,8 @@ Two pieces cannot occupy one physical slot. VF leaves unknown or conflicting req
 
 Character editors are optional. An editor may rebuild the wardrobe preview under a new collection ID to apply a body preset. During the same visit, VF can recognize a recent copy of the exact outfit, even if the order of the pieces changes. VF checks the complete item and fit list before carrying over the original layer rules. A changed outfit needs its own wardrobe decision.
 
+An editor opened later can also make a copy of the outfit you currently wear. Outside the wardrobe and shops, VF checks that the original outfit still matches the local character twice before applying its layer rules to the copy. Selecting new clothes inside an editor uses the editor’s own clothing controls.
+
 For custom outfits, export the pieces separately and leave any optional straps or inserts on the piece that owns them. Check coverage in motion, in the wardrobe mirror and at different distances. A custom model can share a template with a stock garment while using a different mesh.
 
 ## Host integration

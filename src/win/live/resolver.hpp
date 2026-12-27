@@ -184,9 +184,11 @@ using Granted = std::shared_ptr<const Permit>;
 
 // An editor can reissue the exact wardrobe outfit in a fresh collection.
 // The upper half of the title key is a candidate index only. Require every
-// requested item/fit, including the non-clothing rows, in the same visit.
+// requested item/fit, including the non-clothing rows. Outside the visit,
+// a copy also needs an independent read of the currently worn outfit.
 struct Reissue {
     Key actor{};
+    Actor owner{};
     std::uint64_t visit{};
     Millis at{};
     Snapshot outfit{};
@@ -230,16 +232,17 @@ class Recent {
         entries[cursor] = {key, std::move(permit), std::move(proof)};
         cursor = (cursor + 1) % entries.size();
     }
-    Candidate find(std::uint64_t key, Key actor, std::uint64_t visit, Millis now) {
+    Candidate find(std::uint64_t key, Key actor, std::uint64_t visit, Millis now,
+                   bool checkWorn = false) {
         if (!key) return {};
         std::lock_guard lock(guard);
         const Entry* best = nullptr;
         const auto high = key >> 32;
         for (auto& e : entries) {
             if (e.key == key) return {e.value, {}};
-            if (!actor || !high || !Key(key) || high != (e.key >> 32) || !e.proof ||
-                !e.proof->active(actor, visit, now))
-                continue;
+            if (!high || !Key(key) || high != (e.key >> 32) || !e.proof) continue;
+            const bool mirror = checkWorn && !actor && e.proof->actor && e.proof->actor <= 2;
+            if (!mirror && !e.proof->active(actor, visit, now)) continue;
             if (!best || e.proof->at > best->proof->at) best = &e;
         }
         return best ? Candidate{best->value, best->proof} : Candidate{};

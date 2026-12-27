@@ -57,11 +57,11 @@ struct Local {
     }
     // Read every occupied component row, including non-clothing rows.
     // Unknown data must never become evidence of an empty wardrobe.
-    bool capture(Snapshot& all, Rows& clothes) const {
+    bool capture(Snapshot& all, Rows* clothes) const {
         const P model = component(7);
         const U n = peek<U>(model + 0x160);
         if (!model || n < 12 || n > all.rows.size()) return false;
-        clothes.clear();
+        if (clothes) clothes->clear();
         all.count = 0;
         for (U i = 0; i < n; ++i) {
             const P page = pointer(model + 0x168 + 8 * (i / 3));
@@ -69,9 +69,18 @@ struct Local {
             U words[4]{};
             if (!page || !entry || !load(entry, words) || !words[0]) return false;
             all.rows[all.count++] = {words[0], words[1]};
-            if (!append(clothes, words[0], words[1], words[3])) return false;
+            if (clothes && !append(*clothes, words[0], words[1], words[3])) return false;
         }
         return current() && model == component(7) && n == peek<U>(model + 0x160);
+    }
+    bool capture(Snapshot& all, Rows& clothes) const { return capture(all, &clothes); }
+    // On a copy job, only read local component records. Do not query
+    // inventory or invoke any catalogue or plugin code on this thread.
+    bool wearing(const Reissue& proof) const {
+        if (!actor || actor != proof.actor || (proof.owner && player != proof.owner)) return false;
+        Snapshot first, again;
+        return capture(first, nullptr) && first.equivalent(proof.outfit) &&
+               capture(again, nullptr) && first.identical(again);
     }
     static bool physical(U item, U slot) noexcept { return stockLayer(item, slot) != VF_LAYER_AUTO; }
     // An inventory entry can be marked unworn by the time the confirmation

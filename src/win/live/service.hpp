@@ -15,6 +15,7 @@ struct Service {
     std::atomic<Q> epoch{1};
     std::atomic<U> previews{}, confirmations{}, resolved{}, refused{};
     std::atomic<U> reissued{}, differentOutfit{}, differentFit{};
+    std::atomic<U> mirrored{}, notWorn{};
     std::mutex guard;
     History history;
     Click clicked;
@@ -77,6 +78,9 @@ struct Service {
             if (copies || different || fits)
                 host.msg("Wardrobe rebuilds matched=%u different_outfit=%u different_fit=%u", copies,
                          different, fits);
+            const auto mirrors = mirrored.exchange(0), stale = notWorn.exchange(0);
+            if (mirrors || stale)
+                host.msg("Outfit mirrors matched=%u not_worn=%u", mirrors, stale);
         }
     }
     void cleanup(const Bridge& host, Q now) noexcept {
@@ -133,7 +137,9 @@ struct Service {
         const Q key = peek<Q>(ctx + 0x100);
         const auto now = GetTickCount64();
         const auto view = screen.get(now);
-        auto [grant, proof] = pending.find(key, view.shop ? 0u : view.actor, epoch.load(), now);
+        const auto visit = epoch.load();
+        const bool outside = !view.open && !view.closing && !view.shop;
+        auto [grant, proof] = pending.find(key, view.shop ? 0u : view.actor, visit, now, outside);
         if (!grant) return {};
         const auto count = peek<U>(ctx + 0x114);
         const auto data = pointer(ctx + 0x118);
@@ -151,12 +157,28 @@ struct Service {
             if (proof) ++differentFit;
             return {};
         }
-        if (proof && (screen.inShop || !proof->active(screen.liveActor.load(), epoch.load(), GetTickCount64())))
+        if (proof && outside) {
+            // The editor can open long after leaving the wardrobe. A
+            // cached key never proves that the player still wears the set.
+            if (!base || !Local::get(base).wearing(*proof)) {
+                ++notWorn;
+                return {};
+            }
+            const auto latest = screen.get(GetTickCount64());
+            if (latest.open || latest.closing || latest.shop || epoch.load() != visit) return {};
+        } else if (proof && (screen.inShop ||
+                             !proof->active(screen.liveActor.load(), epoch.load(), GetTickCount64()))) {
             return {};
+        }
         if (key != peek<Q>(ctx + 0x100) || count != peek<U>(ctx + 0x114) || data != pointer(ctx + 0x118) ||
             !load(ctx + 0x10c, mode) || mode)
             return {};
-        if (proof) ++reissued;
+        if (proof) {
+            if (outside)
+                ++mirrored;
+            else
+                ++reissued;
+        }
         ++resolved;
         return grant;
     }
@@ -243,10 +265,11 @@ struct Service {
         }
         if (rules->needed()) {
             state.permit = std::move(rules);
-            if (state.actor && (route == Route::preview || route == Route::confirm)) {
+            if (state.actor) {
                 state.proof = std::make_shared<Reissue>();
                 state.proof->actor = state.actor;
-                state.proof->visit = visit;
+                if (route != Route::hydrate) state.proof->owner = player;
+                if (route == Route::preview || route == Route::confirm) state.proof->visit = visit;
                 state.proof->at = now;
                 if (decision->edits.empty()) state.proof->outfit = input;
             }
