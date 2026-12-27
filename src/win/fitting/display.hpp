@@ -89,6 +89,10 @@ inline constexpr RendererProfile renderers[] = {
      0x009dd020, 0x0cf400, 0x02649da0, 2079, 146,
      "7b86657a05e32278b13c4efa4d645f834d95a9f94d2831cac2a073c3a5316ef1",
      "f53607ae42ee11b01ce12d0f0eb5dad5d0d1b2c76a49b97ff1fa1a92a084a836"},
+    {"Vodka Continued 1.1.3", 41789952, "ac3d36b67a41988170afa00452b36c09badc64d01a2bb0816cd497492b492c01",
+     0x00f7cf30, 0xaa15f0, 0x027361a0, 1438, 145,
+     "d4926eb3d87759611a4f20d5484070c15bd86ba004cde0b5b265f9a2e8491602",
+     "c50c21ad5d74a05c82be945ccc83bd817f5842188169c89a29e4790f047e8f9f"},
 };
 inline constexpr U maxRoutine = 2079;
 static_assert([] {

@@ -16,6 +16,12 @@ The standalone loader yields to an active VISE core or ASI. It also checks for `
 
 Both adapters look in `plugins/ViceFramework/packs/`. The folder name is a data convention even on a standalone installation. Never put a model pack into `mods` or the framework DLL into `plugins`.
 
+### Automatic fitting in the development build
+
+The fitter recognizes the standard Windows x64 releases of VODKA 0.9.2 and Vodka Continued 1.1.1 and 1.1.3. It checks the exact executable, the loaded routines and the graphics buffer before updating a garment. An unrecognized renderer leaves the original fit in place. Wardrobe selection and pack registration run independently.
+
+Look for `fit renderer=Vodka Continued 1.1.3` on the first fitting attempt. A later fit entry with the item IDs and movement counts shows what changed. For an offline check, pass one or more local renderer executable paths to `vf_fitting_tests.exe`. The test reads the images without launching them.
+
 ### VISE startup and updates
 
 Since 0.1.1, VF finds the shared pack folder and root preload file even when [VISE](https://github.com/letilav0/VISE/blob/v1.0.0/core/src/offline_plugin_manager.cpp) runs the adapter from `plugins/.vise-hot/` or `packages/<id>/plugins/`. A leftover file alone does not activate a companion.

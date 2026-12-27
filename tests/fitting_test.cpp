@@ -1079,7 +1079,45 @@ inline int run() {
     return 0;
 }
 
+// Optional release check. Supply local renderer paths as arguments. The
+// images are mapped as data only, without invoking any renderer code.
+int checkRenderer(const wchar_t* path) {
+    const auto* r = geo::matchFile(path);
+    EXPECT(r);
+    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    EXPECT(file != INVALID_HANDLE_VALUE);
+    HANDLE section = CreateFileMappingW(file, nullptr, PAGE_READONLY | SEC_IMAGE_NO_EXECUTE, 0, 0, nullptr);
+    CloseHandle(file);
+    EXPECT(section);
+    const auto* base = static_cast<const B*>(MapViewOfFile(section, FILE_MAP_READ, 0, 0, 0));
+    CloseHandle(section);
+    EXPECT(base);
+    EXPECT(!geo::Display::textMatches(P(base), r));
+    B data[geo::maxRoutine]{};
+    EXPECT(bytes(P(base) + r->upload, data, r->uploadBytes));
+    EXPECT(geo::digest(data, r->uploadBytes, r->uploadHash));
+    data[r->uploadBytes - 1] ^= 1;
+    EXPECT(!geo::digest(data, r->uploadBytes, r->uploadHash));
+    EXPECT(bytes(P(base) + r->caller, data, r->callerBytes));
+    EXPECT(geo::digest(data, r->callerBytes, r->callerHash));
+    // The three RIP-relative loads must resolve to consecutive window
+    // pointers. The last relative call must reference this profile's upload.
+    const auto ref = [&](U i) { return int64_t(r->caller) + i + 4 + field<int32_t>(data, i); };
+    EXPECT(r->callerBytes > 134);
+    for (U i = 0; i < 3; ++i) EXPECT(ref(86 + 10 * i) == int64_t(r->globals + 8 * i));
+    const U call = r->callerBytes - 16;
+    EXPECT(data[call - 1] == 0xe8 && ref(call) == int64_t(r->upload));
+    data[call] ^= 1;
+    EXPECT(!geo::digest(data, r->callerBytes, r->callerHash));
+    EXPECT(UnmapViewOfFile(base));
+    std::printf("PASS %s renderer identity, routine integrity and window references\n", r->name);
+    return 0;
+}
 } // namespace
-int main() {
+int wmain(int argc, wchar_t** argv) {
+    EXPECT(!geo::matchFile(nullptr) && !geo::matchFile(L""));
+    EXPECT(!geo::fileMatch(GetModuleHandleW(nullptr)));
+    for (int i = 1; i < argc; ++i) EXPECT(checkRenderer(argv[i]) == 0);
     return run();
 }
