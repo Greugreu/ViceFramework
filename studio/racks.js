@@ -37,10 +37,40 @@ globalThis.ViceRacks = [
   ["jason", "De’Luge Swimwear", "Swim Briefs", "C4970F3E", "4CCBCD70", "8211522F", "under_bottom"],
 ];
 
-// Known cuts which are not offered as shop presets. Keep the same
-// classification when a creator types a template or anchor by hand.
-globalThis.ViceLayerAliases = Object.freeze({
-  '76D331DC':'under_top','4DCEEFF5':'under_top','77EEEC25':'under_bottom',
-  'E7FF110D':'top','CD85E7CC':'bottom','E0E0AB92':'top','CBC49EB2':'top',
-  '3D676B95':'top','0FC8E536':'top'
-});
+(() => {
+  // A shared physical slot is exclusive. A shared group can depend on
+  // the fitting state. These facts apply to the model template, not a shop.
+  function fitRule(reason,outer,outerIds,inner,innerIds){
+    return Object.freeze({reason,outer,outerIds:Object.freeze(outerIds.split(' ')),
+      inner,innerIds:Object.freeze(innerIds.split(' '))});
+  }
+  globalThis.ViceFitRules=Object.freeze([
+    fitRule('slot','top',
+      '0FC8E536 32682A74 821F49E1 93DDED5E',
+      'under_top','03473C39 0A3F0994 1BF9AD09 25BAC08B 37B06476 3A388C3B 52BAD828 54BF5F2C BDA42A9F F59AA08C F8EAE5FA'),
+    fitRule('slot','bottom',
+      '00897030 1D1AAA6B 1D80AA1E 288D9FCD 29C7452C 2BA464B3 2C1BC754 38F46105 57B09E81 64943848 6845B408 733D559A 9EB28155 AF27CFAB B0E525BA E81453D2 F2D0D4BF F2E9D4ED',
+      'under_bottom','063F7DD9 15484226 2847A5FB 598E0887 5D61BA5B 5E278D09 75F8C15C 7D8094C9 A4189DCF BF81E2E5'),
+    fitRule('group','top',
+      '1DDBB195 45E381A0 4949086F 676C52CC 6CAC4F35 7A6DEAB8',
+      'under_top','2B67C7B2 705F51A4 8DA08C26 9F022EE9'),
+    fitRule('group','bottom',
+      '1E38A1BE',
+      'under_bottom','2847A5FB 598E0887 75F8C15C A4189DCF'),
+  ]);
+
+  // Keep the same role when a creator types a known template or anchor.
+  const aliases = {
+    '43420234':'outerwear','67350368':'accessory','76D331DC':'under_top','4DCEEFF5':'under_top',
+    '77EEEC25':'under_bottom','E7FF110D':'top','CD85E7CC':'bottom','E0E0AB92':'top',
+    'CBC49EB2':'top','3D676B95':'top','2A8B7F69':'under_top','7641DBFB':'under_top',
+    'AE080664':'under_top','E244EEE5':'under_top','F4001253':'under_top','44DBE88B':'under_bottom',
+    '569D8C0E':'under_bottom','79CDD26E':'under_bottom','8C207713':'under_bottom','AFA93E24':'under_bottom',
+    '20603C91':'outerwear','590D2DCA':'outerwear','DB670846':'one_piece','EC90AA99':'one_piece'
+  };
+  for (const rule of globalThis.ViceFitRules) {
+    for (const id of rule.outerIds) aliases[id] = rule.outer;
+    for (const id of rule.innerIds) aliases[id] = rule.inner;
+  }
+  globalThis.ViceLayerAliases = Object.freeze(aliases);
+})();

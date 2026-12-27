@@ -132,6 +132,7 @@ details{margin-top:15px}
 #tryPieces button small{color:#496359;font-size:12px;font-weight:450}
 #tryPieces button span{font-size:14px}
 #planResult{font-weight:600;color:#194b38}
+#planResult.fitWarning{color:#7a400b;background:#fff2db;border-left:3px solid #b1651d;padding:8px 10px}
 #json,#files{max-height:320px;overflow:auto;font:13px/1.6 Consolas,monospace}
 #files{overflow-wrap:anywhere;padding-right:4px}
 #files strong{font-weight:670;color:#164b3c}

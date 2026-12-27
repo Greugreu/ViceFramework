@@ -144,10 +144,14 @@ struct Builder {
                 for (const auto& r : from) {
                     if (!(covers(r) & side) || !r.eligible || containsEdit(r.item)) continue;
                     if (std::any_of(incoming.begin(), incoming.end(), [&](const Row& n) {
-                            return n.item == r.item || n.slot == r.slot ||
-                                   (covers(n) &&
-                                    (r.family == n.family || (covers(r) == 3 && (covers(n) & ~side)) ||
-                                     (covers(n) == 3 && covers(r) != 3)));
+                            if (n.item == r.item || n.slot == r.slot) return true;
+                            if (!covers(n)) return false;
+                            if (r.family && r.family == n.family) return true;
+                            // An existing coat can stay over a one-piece
+                            // when either inner selection changes.
+                            if (layer(r) == Layer::outerwear || layer(n) == Layer::outerwear)
+                                return layer(r) == layer(n);
+                            return covers(r) == 3 || covers(n) == 3;
                         }))
                         continue;
                     if (!edit(side, nullptr, &r)) return false;
@@ -155,9 +159,8 @@ struct Builder {
                 }
             }
         }
-        // A coat and a shirt are distinct choices in either order. Never
-        // revive the previous shirt when switching shirts or dresses, or
-        // a dress while changing bottoms. A one-piece can retain its coat.
+        // A coat and its shirt or one-piece can be selected in either
+        // order. New separates always take precedence over a prior dress.
         const auto adds = [&](Layer l) {
             return std::any_of(incoming.begin(), incoming.end(),
                                [&](const Row& x) { return layer(x) == l && !contains(from, x); });
@@ -167,13 +170,16 @@ struct Builder {
         if (coat != shirt) {
             const Layer keep = coat ? Layer::top : Layer::outerwear;
             for (const auto& r : from) {
-                if (layer(r) != keep || !r.eligible || containsEdit(r.item)) continue;
+                const bool dress = coat && layer(r) == Layer::onePiece;
+                if ((!dress && layer(r) != keep) || !r.eligible || containsEdit(r.item)) continue;
                 if (std::any_of(incoming.begin(), incoming.end(), [&](const Row& n) {
                         return layer(n) == keep || (keep == Layer::top && layer(n) == Layer::onePiece) ||
-                               n.item == r.item || n.slot == r.slot || (r.family && n.family == r.family);
+                               (dress && layer(n) == Layer::bottom) || n.item == r.item || n.slot == r.slot ||
+                               (r.family && n.family == r.family);
                     }))
                     continue;
                 if (!edit(upper, nullptr, &r)) return false;
+                carriedOnePiece |= dress;
             }
         }
         if (carriedOnePiece) {

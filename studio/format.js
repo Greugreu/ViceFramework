@@ -85,12 +85,21 @@ globalThis.VicePack = (() => {
     return shoe(item.template.toUpperCase())||shoe(item.shop.anchor.toUpperCase())?
       'footwear':item.template.toUpperCase();
   }
+  function fitIssue(a,b){
+    if(a.actor!=='lucia'||a.actor!==b.actor||!hex(a.template)||!hex(b.template))return;
+    const x=a.template.toUpperCase(), y=b.template.toUpperCase();
+    for(const rule of globalThis.ViceFitRules||[]){
+      if((rule.outerIds.includes(x)&&rule.innerIds.includes(y))||
+         (rule.outerIds.includes(y)&&rule.innerIds.includes(x)))return rule.reason;
+    }
+  }
   function tryLayer(selected,x){
     const target=placement(x);
     if(target.error||!target.actual)return selected;
     if(selected.includes(x))return selected.filter(other=>other!==x);
     const replaces=(other)=>{
       if(other.actor!==x.actor)return false;
+      if(fitIssue(other,x)==='slot')return true;
       const role=placement(other).actual;
       if(role===target.actual){
         return role!=='accessory'||accessoryRack(x)===accessoryRack(other);
@@ -199,5 +208,5 @@ globalThis.VicePack = (() => {
     p.items.push(x);
     return p.items.length-1;
   }
-  return {id,productId,hash,serialize,validate,read,models,files,create,duplicate,hex,namespace,safe,layers,placement,tryLayer};
+  return {id,productId,hash,serialize,validate,read,models,files,create,duplicate,hex,namespace,safe,layers,placement,tryLayer,fitIssue};
 })();

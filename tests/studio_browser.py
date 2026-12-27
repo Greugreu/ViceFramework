@@ -315,6 +315,35 @@ def exercise(page, kit, work, cli=None):
     assert json.loads(download("#download", "wardrobe.json")) == outfit
 
     malformed = work / "bad-layer.json"
+    # A single physical slot takes the latest piece. A possible group
+    # conflict must be visible without silently rewriting the manifest.
+    probe = json.loads(json.dumps(outfit))
+    for entry, key in zip(probe["items"], ("03473C39", "0FC8E536", "2847A5FB", "1E38A1BE")):
+        entry["template"] = entry["shop"]["anchor"] = key
+    probe_file = malformed.with_name("pair-check.json")
+    probe_file.write_text(json.dumps(probe), encoding="utf-8")
+    choose("#load", probe_file)
+    expect(field("#template")).to_have_value("03473C39")
+    field("#showOutfit").click()
+    option(1).click()
+    option(0).click()
+    expect(chosen).to_have_count(1)
+    expect(field("#planResult")).to_contain_text("same physical slot")
+    option(1).click()
+    expect(chosen).to_have_count(1)
+    expect(option(1)).to_have_attribute("aria-pressed", "true")
+    option(3).click()
+    option(2).click()
+    expect(chosen).to_have_count(3)
+    expect(field("#planResult")).to_contain_text("share a group")
+    check_widths("#outfit", "#tryPieces", "#planResult")
+    assert json.loads(download("#download", "wardrobe.json")) == probe
+    option(3).click()
+    expect(field("#planResult")).not_to_contain_text("share a group")
+    load("layers")
+    expect(field("#template")).to_have_value("2F87AADA")
+    field("#showFiles").click()
+
     changed = json.loads(json.dumps(outfit))
     changed["items"][0]["layer"] = "top"
     malformed.write_text(json.dumps(changed), encoding="utf-8")

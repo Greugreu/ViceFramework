@@ -161,7 +161,17 @@
     const name=actor==='lucia'?'Lucia':'Jason';
     text('planTitle',name+' · '+count+(count===1?' piece':' pieces'));
     $('clearOutfit').disabled=!count;
-    text('planResult',message||(count?'':'Choose a piece to start.'));
+    const worn=pieces.filter(x=>trying.has(x));
+    const notes=[];
+    for(const outer of worn){
+      for(const inner of worn.slice(0,worn.indexOf(outer))){
+        if(api.fitIssue(outer,inner)==='group')
+          notes.push((outer.name||outer.id)+' and '+(inner.name||inner.id)+
+            ' share a group in the standard fit. Check another fit or template in game.');
+      }
+    }
+    $('planResult').classList.toggle('fitWarning',notes.length>0);
+    text('planResult',[message||(count?'':'Choose a piece to start.'),...notes].filter(Boolean).join(' '));
     const scroll=target.scrollTop;
     target.replaceChildren();
     for(const x of pieces.sort((a,b)=>order(a)-order(b))){
@@ -184,7 +194,8 @@
         if(chosen)trying.set(x,stamp(x));
         const feedback=!chosen?'Removed '+caption+'.':removed.length?
           caption+' replaces '+removed.map(y=>y.name||y.id).join(' and ')+'.':'Added '+caption+'.';
-        showPlan(feedback);
+        const exclusive=removed.some(y=>api.fitIssue(x,y)==='slot');
+        showPlan(feedback+(exclusive?' Both templates need the same physical slot.':''));
         target.querySelector('[data-item="'+button.dataset.item+'"]').focus({preventScroll:true});
       };
       target.append(button);
