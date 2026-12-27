@@ -219,6 +219,117 @@ void events() {
     EXPECT(checked::original(raw, 12, checked::event.predicate, saved, false, hash));
     EXPECT(fingerprint(raw) == hash);
 }
+struct TestJob {
+    B header[256]{};
+    Q lookup{};
+    B gap[4]{};
+    B mode{};
+    B pad[7]{};
+    U count = 12;
+    P data{};
+};
+static_assert(offsetof(TestJob, count) == 0x114 && offsetof(TestJob, data) == 0x118);
+void rebuiltOutfit(Row outside, Row inside, Q originalKey, Q secondKey, Route route, bool composed) {
+    Service svc{};
+    svc.enabled = true;
+    svc.screen.liveActor = 1;
+    struct Pair : Inputs {
+        Row a, b;
+        bool parse(const Snapshot& raw, Rows& clothes) const {
+            for (auto r : {a, b})
+                if (has(raw, ItemFit{r.item, r.fit})) clothes.push_back(r);
+            return true;
+        }
+        U group(const Row& r) const { return r.item == 0xe7ff110d ? 0xdf793a5fu : r.slot; }
+        Rules rules(U id) const { return {id, {group(a), group(b), 0xbad}}; }
+    } query{{}, outside, inside};
+    // Include all 46 unrelated entries from a representative 48-piece
+    // request. They must survive a layer insertion and a second collection.
+    auto complete = [](const Rows& clothes) {
+        Snapshot out = image(clothes);
+        for (U id = 13; id <= 46; ++id)
+            out.insert({id, standard + id});
+        EXPECT(out.count == 46 + clothes.size());
+        return out;
+    };
+    const Rows chosen{outside, inside};
+    Mutable target{complete(composed ? chosen : Rows{outside})};
+    Service::Pending state{};
+    state.actor = 1;
+    std::array<Q, 3> handle{originalKey, 0, U(originalKey)};
+    state.target.address = P(handle.data());
+    const auto now = GetTickCount64();
+    EXPECT(svc.process(
+        state, 123, route, now, query, target, [](auto fn) { return fn(); },
+        [&](Snapshot& snapshot, Rows& clothes) {
+            clothes = {inside};
+            snapshot = complete(clothes);
+            return true;
+        },
+        [](const Row&) { return true; }));
+    EXPECT(target.data.equivalent(complete(chosen)));
+    EXPECT(state.permit && state.proof && state.proof->outfit.equivalent(target.data));
+    const auto grant = state.permit;
+    svc.accepted(std::move(state));
+    std::array<WorkRow, 48> rows{};
+    for (U i = 0; i < 46; ++i) {
+        const auto fit = i < 12 ? standard : standard + i + 1;
+        rows[i] = {i + 1, fit, fit, 0x1000 + i, {}};
+    }
+    rows[46] = {outside.item, outside.fit, outside.fit, outside.slot, {}};
+    rows[47] = {inside.item, inside.fit, inside.fit, inside.slot, {}};
+    std::reverse(rows.begin(), rows.end());
+    TestJob job{};
+    job.count = U(rows.size());
+    job.data = P(rows.data());
+    job.lookup = originalKey;
+    EXPECT(svc.job(P(&job)) == grant && !svc.reissued);
+    job.lookup = secondKey;
+    EXPECT(svc.job(P(&job)) == grant && svc.reissued == 1);
+    EXPECT(!svc.pending.get(secondKey));
+    EXPECT(!svc.pending.find(secondKey, 1, svc.epoch, now + 2501).grant);
+    EXPECT(svc.pending.find(secondKey, 1, svc.epoch, now + 2500).grant == grant);
+    EXPECT(!svc.pending.find(secondKey & 0xffffffffull, 1, svc.epoch, now).grant);
+    EXPECT(!svc.pending.find(secondKey & ~0xffffffffull, 1, svc.epoch, now).grant);
+    EXPECT(!svc.pending.find(secondKey, 1, svc.epoch, now - 1).grant);
+    EXPECT(!svc.pending.find(secondKey, 2, svc.epoch, now).grant);
+    EXPECT(!svc.pending.find(secondKey, 1, svc.epoch + 1, now).grant);
+    job.lookup ^= 1ull << 32;
+    EXPECT(!svc.job(P(&job)));
+    job.lookup = secondKey;
+    job.mode = 1;
+    EXPECT(!svc.job(P(&job)));
+    job.mode = 0;
+    svc.screen.liveActor = 0;
+    EXPECT(!svc.job(P(&job)));
+    svc.screen.liveActor = 1;
+    svc.screen.inShop = true;
+    EXPECT(!svc.job(P(&job)));
+    svc.screen.inShop = false;
+    svc.screen.liveActor = 2;
+    EXPECT(!svc.job(P(&job)));
+    svc.screen.liveActor = 1;
+    rows[0].resolved++;
+    EXPECT(!svc.job(P(&job)) && svc.differentFit == 1);
+    rows[0].resolved--;
+    --job.count;
+    EXPECT(!svc.job(P(&job)));
+    ++job.count;
+    const auto saved = rows.back();
+    rows.back().fit++;
+    EXPECT(!svc.job(P(&job)));
+    rows.back() = rows[3];
+    EXPECT(!svc.job(P(&job)));
+    rows.back() = saved;
+    rows.back().item = 9999;
+    EXPECT(!svc.job(P(&job)) && svc.differentOutfit == 4);
+    rows.back() = saved;
+    EXPECT(svc.job(P(&job)) == grant);
+    svc.leave();
+    EXPECT(!svc.job(P(&job)));
+    job.lookup = originalKey;
+    EXPECT(svc.job(P(&job)) == grant);
+}
 void worker() {
     Service svc{};
     Inputs src;
@@ -230,16 +341,8 @@ void worker() {
     std::array<WorkRow, 12> rows{};
     rows[0] = {shirt.item, standard, standard, shirt.slot, {}};
     rows[1] = {bra.item, standard, standard, bra.slot, {}};
-    struct Job {
-        B header[256]{};
-        Q lookup = key;
-        B gap[4]{};
-        B mode{};
-        B pad[7]{};
-        U count = 12;
-        P data{};
-    } job;
-    static_assert(offsetof(Job, count) == 0x114 && offsetof(Job, data) == 0x118);
+    TestJob job{};
+    job.lookup = key;
     job.data = P(rows.data());
     EXPECT(svc.job(P(&job)) == perm);
     job.mode = 1;
@@ -463,6 +566,20 @@ int main() {
         events();
         runService();
         worker();
+        // Collection IDs from the two failed wardrobe switches. Body rows
+        // are synthetic. A replacement collection may reorder the pieces.
+        for (auto route : {preview, confirm})
+            for (bool composed : {true, false}) {
+                rebuiltOutfit(classify(1, 0xe7ff110d, standard, 0x1b3e549c).row, bra,
+                              0x6bcb0a012eca5f61ull, 0x6bcb0a010bf80d0dull, route, composed);
+                rebuiltOutfit(classify(1, 0xdaf6ac13, standard, 0x917311a8).row,
+                              classify(1, 0x50724f1e, standard, 0x768bc00a).row,
+                              0x172b7b20622743eeull, 0x172b7b20633fbb9full, route, composed);
+                // Open denim, including a different outfit ID from the cuffed pair.
+                rebuiltOutfit(classify(1, 0xee2ca284, standard, 0x917311a8).row,
+                              classify(1, 0x50724f1e, standard, 0x768bc00a).row,
+                              0x1234567800000001ull, 0x1234567800000002ull, route, composed);
+            }
         std::cout << checks << " game adapter checks passed\n";
         return 0;
     } catch (const std::exception& e) {

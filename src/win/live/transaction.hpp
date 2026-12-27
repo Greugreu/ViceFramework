@@ -41,7 +41,8 @@ enum class Change { accepted, declined, incomplete };
 // No allocations, logging, lookup or callbacks into other mods between the
 // first mutation and final verification. The caller holds the request lock.
 template <class Request>
-Change transact(Request& target, const Snapshot& before, const Edits& edits) noexcept {
+Change transact(Request& target, const Snapshot& before, const Edits& edits,
+                Snapshot* committed = nullptr) noexcept {
     Snapshot expected = before, current;
     if (edits.size() > VF_LAYER_EDITS || before.count > before.rows.size() || !target.read(current) ||
         !current.identical(before))
@@ -67,9 +68,15 @@ Change transact(Request& target, const Snapshot& before, const Edits& edits) noe
             expected.insert(add);
             if (!target.add(add) || !verified()) break;
         }
-        if (attempted == edits.size()) return Change::accepted;
+        if (attempted == edits.size()) {
+            if (committed) *committed = current;
+            return Change::accepted;
+        }
     }
-    if (edits.empty()) return Change::accepted;
+    if (edits.empty()) {
+        if (committed) *committed = current;
+        return Change::accepted;
+    }
     while (attempted) {
         auto& e = edits[--attempted];
         ItemFit add{e.add_item, e.add_fit}, drop{e.remove_item, e.remove_fit};

@@ -207,16 +207,18 @@ void atomicity() {
     for (auto id : {8u, 9u, 10u, 11u})
         EXPECT(input.insert({id, standard}));
     Edits edits{{1, 3, 8, standard, 19, standard}, {2, 4, 0, 0, 20, standard}};
+    Snapshot proof;
     for (int fail = 1; fail <= 3; ++fail) {
         Fake data{input, fail};
-        EXPECT(transact(data, input, edits) == Change::declined);
-        EXPECT(data.data.equivalent(input));
+        EXPECT(transact(data, input, edits, &proof) == Change::declined);
+        EXPECT(data.data.equivalent(input) && proof.count == 0);
     }
     Fake wrong{input};
     wrong.data.erase({8, standard});
     EXPECT(transact(wrong, input, edits) == Change::declined && !wrong.calls);
     Fake complete{input};
-    EXPECT(transact(complete, input, edits) == Change::accepted);
+    EXPECT(transact(complete, input, edits, &proof) == Change::accepted);
+    EXPECT(proof.identical(complete.data));
     EXPECT(!has(complete.data, ItemFit{8, standard}) && has(complete.data, ItemFit{20, standard}));
     Fake refused{input, 2, 0, true};
     EXPECT(transact(refused, input, edits) == Change::incomplete);

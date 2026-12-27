@@ -181,33 +181,70 @@ class Permit {
     }
 };
 using Granted = std::shared_ptr<const Permit>;
+
+// An editor can reissue the exact wardrobe outfit in a fresh collection.
+// The upper half of the title key is a candidate index only. Require every
+// requested item/fit, including the non-clothing rows, in the same visit.
+struct Reissue {
+    Key actor{};
+    std::uint64_t visit{};
+    Millis at{};
+    Snapshot outfit{};
+    bool active(Key who, std::uint64_t current, Millis now) const noexcept {
+        return (actor == 1 || actor == 2) && actor == who && visit && visit == current &&
+               recent(now, at, 2500);
+    }
+    bool matches(std::span<const WorkRow> work) const noexcept {
+        if (work.size() < 12 || work.size() > outfit.rows.size() || work.size() != outfit.count)
+            return false;
+        Snapshot copy;
+        for (auto& w : work)
+            if (!copy.insert({w.item, w.fit})) return false;
+        return copy.equivalent(outfit);
+    }
+};
+struct Candidate {
+    Granted grant;
+    std::shared_ptr<const Reissue> proof;
+};
 class Recent {
     struct Entry {
         std::uint64_t key{};
         Granted value;
+        std::shared_ptr<const Reissue> proof;
     };
     std::array<Entry, 128> entries{};
     size_t cursor{};
     std::mutex guard;
 
   public:
-    void put(std::uint64_t key, Granted permit) {
+    void put(std::uint64_t key, Granted permit, std::shared_ptr<const Reissue> proof = {}) {
         if (!key || !permit || !permit->needed()) return;
         std::lock_guard lock(guard);
         for (auto& e : entries)
             if (e.key == key) {
                 e.value = std::move(permit);
+                e.proof = std::move(proof);
                 return;
             }
-        entries[cursor] = {key, std::move(permit)};
+        entries[cursor] = {key, std::move(permit), std::move(proof)};
         cursor = (cursor + 1) % entries.size();
     }
-    Granted get(std::uint64_t key) {
+    Candidate find(std::uint64_t key, Key actor, std::uint64_t visit, Millis now) {
+        if (!key) return {};
         std::lock_guard lock(guard);
-        for (auto& e : entries)
-            if (e.key == key) return e.value;
-        return {};
+        const Entry* best = nullptr;
+        const auto high = key >> 32;
+        for (auto& e : entries) {
+            if (e.key == key) return {e.value, {}};
+            if (!actor || !high || !Key(key) || high != (e.key >> 32) || !e.proof ||
+                !e.proof->active(actor, visit, now))
+                continue;
+            if (!best || e.proof->at > best->proof->at) best = &e;
+        }
+        return best ? Candidate{best->value, best->proof} : Candidate{};
     }
+    Granted get(std::uint64_t key) { return find(key, 0, 0, 0).grant; }
     void clear() {
         std::lock_guard lock(guard);
         entries = {};
