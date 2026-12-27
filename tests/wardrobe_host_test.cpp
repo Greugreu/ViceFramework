@@ -1,0 +1,461 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "live/runtime.hpp"
+#include <iostream>
+
+namespace {
+using namespace vf::win::live;
+using vf::win::B;
+using vf::win::P;
+using vf::win::Q;
+using vf::win::U;
+int checks{};
+void test(bool value, int line) {
+    ++checks;
+    if (!value) throw std::runtime_error("Wardrobe host check failed at " + std::to_string(line));
+}
+#define EXPECT(...) test(bool(__VA_ARGS__), __LINE__)
+
+constexpr auto shirt = classify(1, 0xe0e0ab92, standard, 0x3f50f104).row;
+constexpr auto bra = classify(1, 0x76d331dc, standard, 0xa997270c).row;
+constexpr auto shoes = classify(1, 0x509d9c53, standard, 0xd7c6badd).row;
+constexpr auto dress = classify(1, 0x07e3474a, standard, 0xe067789f).row;
+constexpr auto baseLayer = classify(1, bottomDefault, standard, 0x768bc00a).row;
+constexpr auto bottom = classify(1, 0x77eeec25, standard, 0x768bc00a).row;
+constexpr auto preview = Route::preview, confirm = Route::confirm;
+struct Inputs {
+    bool corrupt{}, lostFit{};
+    bool parse(const Snapshot& raw, Rows& clothes) const {
+        for (auto item : raw)
+            for (auto r : {shirt, bra, shoes, dress, baseLayer, bottom})
+                if (r.item == item.item && r.fit == item.fit) clothes.push_back(r);
+        return true;
+    }
+    bool validFit(const Row&) const { return !lostFit; }
+    U group(const Row& r) const { return r.slot; }
+    Rules rules(U id) const {
+        Rules out{id, {shirt.slot, bra.slot, bottom.slot, dress.slot, 0xbad}};
+        if (corrupt && id == shirt.slot) std::erase(out.values, bra.slot);
+        return out;
+    }
+};
+Snapshot image(const Rows& set) {
+    Snapshot s;
+    for (U i = 1; i <= 12; ++i)
+        s.insert({i, standard});
+    for (auto& r : set)
+        s.insert({r.item, r.fit});
+    return s;
+}
+struct Mutable {
+    Snapshot data;
+    bool broken{};
+    bool read(Snapshot& out) {
+        out = data;
+        return true;
+    }
+    bool add(ItemFit v) { return data.insert(v) && !broken; }
+    bool drop(Key k) {
+        if (broken) return false;
+        for (auto& v : data)
+            if (k == v.item) return data.erase(v);
+        return false;
+    }
+};
+struct Fixture {
+    Service service{};
+    Inputs reader;
+    bool owned = true, stale = false;
+    Millis now = 200;
+    Fixture() {
+        service.enabled = true;
+        service.signalReady = true;
+    }
+    bool submit(Route route, const Rows& from, const Rows& input, const Rows& expected, U selected = 0,
+                bool accepted = true, bool broken = false) {
+        if (selected) service.clicked = {selected, 123, now, false};
+        Mutable target{image(input), broken};
+        Service::Pending prepared;
+        int reads = 0;
+        const bool changed = service.process(
+            prepared, 123, route, ++now, reader, target, [](auto fn) { return fn(); },
+            [&](Snapshot& snapshot, Rows& clothes) {
+                snapshot = image(from);
+                clothes = from;
+                if (++reads == 2 && stale) snapshot.rows[0].item = 111;
+                return true;
+            },
+            [&](const Row&) { return owned; });
+        EXPECT(target.data.equivalent(image(expected)));
+        if (route == Route::hydrate) EXPECT(reads == 0);
+        if (changed && accepted) service.accepted(std::move(prepared));
+        return changed;
+    }
+};
+void runService() {
+    Fixture f;
+    EXPECT(f.submit(preview, {bra}, {shirt}, {shirt, bra}));
+    EXPECT(f.submit(confirm, {shirt}, {bra}, {shirt, bra}));
+    EXPECT(f.submit(confirm, {shirt, bra}, {shirt, bra}, {shirt}, bra.item));
+    EXPECT(f.submit(preview, {shirt}, {shirt, bra}, {shirt}));
+    EXPECT(f.submit(confirm, {shirt, shoes}, {shirt}, {shirt}, shoes.item, false));
+    EXPECT(!f.service.history.state.rejected.size());
+    EXPECT(f.submit(confirm, {shirt, shoes}, {shirt}, {shirt}, shoes.item));
+    f.now += 50000;
+    EXPECT(f.submit(preview, {shirt}, {baseLayer, shoes, dress}, {dress}));
+    EXPECT(f.submit(confirm, {shirt}, {baseLayer, shoes, dress}, {dress}));
+    EXPECT(f.submit(confirm, {dress}, {dress, shoes}, {dress, shoes}));
+    EXPECT(f.submit(confirm, {dress, shoes}, {dress}, {dress}, shoes.item));
+    f.service.leave();
+    EXPECT(!f.service.history.state.evidence());
+    EXPECT(f.submit(Route::hydrate, {}, {bra, shirt}, {bra, shirt}));
+    EXPECT(!f.submit(Route::hydrate, {}, {shirt}, {shirt}));
+    f.owned = false;
+    EXPECT(!f.submit(confirm, {bra}, {shirt}, {shirt}));
+    f.owned = true;
+    f.reader.lostFit = true;
+    EXPECT(!f.submit(confirm, {bra}, {shirt}, {shirt}));
+    f.reader.lostFit = false;
+    f.reader.corrupt = true;
+    EXPECT(!f.submit(confirm, {bra}, {shirt}, {shirt}));
+    f.reader.corrupt = false;
+    f.stale = true;
+    EXPECT(!f.submit(confirm, {bra}, {shirt}, {shirt}));
+    f.stale = false;
+    EXPECT(!f.submit(confirm, {bra}, {shirt}, {shirt, bra}, 0, true, true));
+    EXPECT(f.service.paused && !f.submit(confirm, {bra}, {shirt}, {shirt}));
+}
+void routes() {
+    constexpr Visibility live{1, true, false, false}, closing{0, false, true, false},
+        store{0, false, false, true};
+    constexpr Site fitting{shopModule, 0x4c9570}, service{serviceModule, 0x2bb454};
+    constexpr Builder basic = Builder::basic, extended = Builder::extended;
+    EXPECT(builder(0x2773cbc) == basic && builder(0x27a4f0f) == extended && builder(9) == Builder::other);
+    EXPECT(localRoute(basic, fitting, 0, 1, live) == preview);
+    EXPECT(localRoute(extended, {shopModule, 0x6896d5}, lucia, 1, live) == preview);
+    EXPECT(localRoute(extended, service, lucia, 1, live) == confirm);
+    EXPECT(localRoute(extended, service, lucia, 1, closing) == confirm);
+    EXPECT(localRoute(extended, service, lucia, 1, {}) == Route::hydrate);
+    EXPECT(localRoute(extended, {serviceModule, 0x1e387f}, lucia, 1, closing) == Route::exit);
+    EXPECT(!localRoute(basic, fitting, lucia, 1, store));
+    EXPECT(!localRoute(extended, service, lucia, 1, store));
+    EXPECT(!localRoute(basic, fitting, jason, 1, live));
+    EXPECT(!localRoute(basic, fitting, jason, 2, live));
+    EXPECT(localRoute(basic, fitting, jason, 2, {2, true, false, false}) == preview);
+    EXPECT(!localRoute(extended, service, 0, 1, live));
+    EXPECT(!localRoute(basic, fitting, lucia, 1, closing));
+    EXPECT(!localRoute(basic, {shopModule, 0x4c956f}, lucia, 1, live));
+    EXPECT(!localRoute(extended, fitting, lucia, 1, live));
+    EXPECT(!localRoute(extended, {serviceModule, 0x2bb455}, lucia, 1, live));
+}
+void events() {
+    Signals s;
+    EXPECT(!s.receive(1, kitClick, 99, 10));
+    EXPECT(!s.receive(1, endClick, 1, 11));
+    EXPECT(!s.receive(1, beginClick, 0, 20));
+    EXPECT(!s.receive(1, kitClick, 99, 21));
+    EXPECT(s.receive(1, endClick, 1, 22) == 99);
+    for (int bad = 0; bad < 6; ++bad) {
+        s = {};
+        EXPECT(!s.receive(1, beginClick, bad == 0, 30));
+        EXPECT(!s.receive(1, kitClick, bad == 1 ? 0 : 99, 40));
+        if (bad == 2) EXPECT(!s.receive(1, kitClick, 99, 41));
+        EXPECT(!s.receive(bad == 3 ? 2 : 1, endClick, bad == 4 ? 0 : 1, bad == 5 ? 581 : 42));
+    }
+    using checked::State;
+    const checked::Routines stock{};
+    for (bool start : {true, false})
+        for (int fault = 0; fault <= 3; ++fault) {
+            auto live = start ? stock : checked::event;
+            auto inspect = [&] { return checked::stateOf(live, stock); };
+            int n = 0;
+            bool retry = false;
+            auto write = [&](bool helper, bool on) {
+                const int step = n++;
+                if (!retry && (step == fault || (fault == 3 && step >= 1))) return;
+                const auto& to = on ? checked::event : stock;
+                if (helper)
+                    live.predicate = to.predicate;
+                else
+                    live.redirect = to.redirect;
+                EXPECT(inspect() != State::unknown);
+            };
+            const auto outcome = checked::transition(start, inspect, write);
+            EXPECT(outcome == inspect());
+            if (fault == 0) EXPECT(outcome == (start ? State::stock : State::active));
+            if (fault == 1) EXPECT(outcome == (start ? State::stock : State::helper));
+            if (fault == 2) EXPECT(outcome == (start ? State::active : State::stock));
+            if (fault == 3) EXPECT(outcome == State::helper);
+            retry = true;
+            EXPECT(checked::transition(false, inspect, write) == State::stock);
+            EXPECT(live == stock);
+        }
+    auto foreign = checked::event;
+    foreign.redirect[0] ^= 0x7f;
+    bool touched = false;
+    EXPECT(checked::transition(
+               false, [&] { return checked::stateOf(foreign, stock); },
+               [&](bool, bool) { touched = true; }) == State::unknown);
+    EXPECT(!touched);
+    std::array<B, 111> raw{};
+    std::array<B, 88> saved{};
+    auto hash = fingerprint(raw);
+    EXPECT(checked::original(raw, 12, checked::event.predicate, saved, true, hash));
+    std::copy(checked::event.predicate.begin(), checked::event.predicate.end(), raw.begin() + 12);
+    auto swapped = raw;
+    EXPECT(!checked::original(swapped, 12, checked::event.predicate, saved, true, hash));
+    swapped[10] ^= 1;
+    EXPECT(!checked::original(swapped, 12, checked::event.predicate, saved, false, hash));
+    EXPECT(checked::original(raw, 12, checked::event.predicate, saved, false, hash));
+    EXPECT(fingerprint(raw) == hash);
+}
+void worker() {
+    Service svc{};
+    Inputs src;
+    auto perm = std::make_shared<Permit>();
+    EXPECT(perm->build({shirt, bra}, src) && perm->needed());
+    constexpr Q key = 0x100000001ull;
+    svc.pending.put(key, perm);
+    svc.hasRules = true;
+    std::array<WorkRow, 12> rows{};
+    rows[0] = {shirt.item, standard, standard, shirt.slot, {}};
+    rows[1] = {bra.item, standard, standard, bra.slot, {}};
+    struct Job {
+        B header[256]{};
+        Q lookup = key;
+        B gap[4]{};
+        B mode{};
+        B pad[7]{};
+        U count = 12;
+        P data{};
+    } job;
+    static_assert(offsetof(Job, count) == 0x114 && offsetof(Job, data) == 0x118);
+    job.data = P(rows.data());
+    EXPECT(svc.job(P(&job)) == perm);
+    job.mode = 1;
+    EXPECT(!svc.job(P(&job)));
+    job.mode = 0;
+    rows[1].resolved = 4;
+    EXPECT(!svc.job(P(&job)));
+    rows[1].resolved = standard;
+    job.lookup++;
+    EXPECT(!svc.job(P(&job)));
+    job.lookup--;
+    job.count = 256;
+    EXPECT(!svc.job(P(&job)));
+}
+P VISE_CALL catalogueRoot(P array, U count, U code) {
+    return array == 0x11223344 && count == 123 && code == wardrobeLucia ? 0x44332211 : 0;
+}
+void itemLists() {
+    // The rack list may be cached, and an extension can own category navigation.
+    EXPECT(profile[4].at == 0x05ebbd30);
+    for (const auto& entry : profile)
+        EXPECT(entry.at != 0x03e9b500 && entry.at != 0x03e9b7a0);
+    host.racks.original = reinterpret_cast<void*>(&catalogueRoot);
+    EXPECT(onRack(0x11223344, 123, wardrobeLucia) == 0x44332211);
+    host.racks.original = nullptr;
+    EXPECT(catalogueCall(categoryQuery) == 1 && catalogueCall(itemQuery) == 2 &&
+           catalogueCall(hashQuery) == 4 && !catalogueCall(hashQuery + 1));
+    for (U src : {1u, 2u, 4u}) {
+        Screen screen;
+        screen.observe(wardrobeLucia, 0, 0, 100);
+        EXPECT(!screen.catalogue);
+        screen.observe(wardrobeLucia, src, 0, 101);
+        EXPECT(screen.catalogue == wardrobeLucia && screen.paths == src && !screen.context);
+        EXPECT(!screen.update(wardrobeLucia, 0, 1, 150).open);
+        EXPECT(screen.update(wardrobeLucia, 44, 1, 450).open);
+        EXPECT(screen.update(wardrobeLucia, 44, 1, 5000).open);
+        EXPECT(!screen.update(wardrobeLucia, 45, 1, 5100).open);
+        EXPECT(screen.get(5180).closing && !screen.get(6800).closing);
+        EXPECT(!screen.catalogue);
+        screen.observe(wardrobeJason, src, 123, 7000);
+        EXPECT(!screen.update(wardrobeJason, 50, 1, 7010).open);
+        EXPECT(screen.update(wardrobeJason, 50, 2, 7020).actor == 2);
+        screen.observe(0x112233, src, 456, 7400);
+        EXPECT(screen.catalogue == 0x112233 && !screen.liveActor);
+        EXPECT(screen.update(0x112233, 77, 2, 7410).shop);
+        screen.observe(wardrobeJason, src, 456, 8000);
+        EXPECT(screen.catalogue == 0x112233);
+        EXPECT(!screen.update(0x112233, 0, 2, 10000).shop && !screen.catalogue);
+    }
+}
+void customOnePiece() {
+    constexpr U slot = 0xb26e035d;
+    Local local{0, 0, 1};
+    for (U base : {0xdb670846u, 0xec90aa99u}) {
+        vf::Item item;
+        item.base = item.sale.anchor = base;
+        item.sku = 0xe7d2c311u;
+        item.actor = vf::Actor::lucia;
+        item.layer = vf::Layer::onePiece;
+        Rows rows;
+        EXPECT(local.append(rows, item.sku, standard, slot) && rows.empty());
+        EXPECT(vf::win::layers.put(&item, item, slot));
+        EXPECT(local.append(rows, item.sku, standard, slot));
+        EXPECT(rows.size() == 1 && rows[0].layer == VF_LAYER_ONE_PIECE && rows[0].item == item.sku);
+        EXPECT(!local.append(rows, item.sku, standard, shirt.slot));
+        EXPECT(!Local{0, 0, 2}.append(rows, item.sku, standard, slot));
+        vf::win::layers.erase(&item);
+        EXPECT(local.append(rows, item.sku, standard, slot) && rows.size() == 1);
+    }
+}
+struct HookTest {
+    int calls{}, stopAt{6}, blocked{}, left{}, attempts{};
+    bool good{true};
+    int removed[5]{};
+    vise_status_t status{VISE_ERR_UNAVAILABLE};
+    std::array<B, 128> table{};
+    std::array<Stamp, 5> locations{};
+    vise_host_api_v1 api{};
+    vf::win::Bridge bridge{};
+    static vise_status_t VISE_CALL add(void* opaque, const vise_hook_desc_v1* in, vise_handle_t* out) {
+        auto& self = *static_cast<HookTest*>(opaque);
+        const auto i = ++self.calls;
+        if (i > 5 || !in || in->size != sizeof *in || !in->original || !in->detour || !out ||
+            in->target_rva != U(i) * 16 || in->expected_len != 5 || !in->expected ||
+            std::memcmp(in->expected, self.table.data() + i * 16, 5) != 0) {
+            self.good = false;
+            return VISE_ERR_INVALID_ARG;
+        }
+        if (i == self.stopAt) return self.status;
+        ++self.left;
+        *in->original = self.table.data() + i * 16;
+        *out = {U(i), 10};
+        return VISE_OK;
+    }
+    static vise_status_t VISE_CALL remove(void* opaque, vise_handle_t item) {
+        auto& self = *static_cast<HookTest*>(opaque);
+        if (!item.id || item.id > 5 || item.generation != 10 || self.attempts >= 5) {
+            self.good = false;
+            return VISE_ERR_INVALID_ARG;
+        }
+        self.removed[self.attempts++] = int(item.id);
+        if (int(item.id) == self.blocked) return VISE_ERR_UNAVAILABLE;
+        --self.left;
+        return VISE_OK;
+    }
+    HookTest() {
+        for (U i = 1; i <= 5; ++i) {
+            table[i * 16] = B(i);
+            locations[i - 1] = {i * 16, 5, fingerprint({table.data() + i * 16, 5})};
+        }
+        api.ctx = this;
+        api.register_hook = &add;
+        api.unregister_hook = &remove;
+        bridge.api = &api;
+        bridge.base = P(table.data());
+    }
+};
+void sharedLock() {
+    // The title supplies one lock for the entire inventory. Validate its
+    // caller signatures from the ABI constants instead of comparing a
+    // prologue belonging to other menu consumers. Never call either target.
+    for (auto [at, fn] : {std::pair{0x2773edcu, Lock::acquire}, std::pair{0x2773fc8u, Lock::release}}) {
+        const auto row =
+            std::find_if(std::begin(profile), std::end(profile), [&](Stamp s) { return s.at == at; });
+        EXPECT(row != std::end(profile) && row->len == 12);
+        EXPECT(std::none_of(std::begin(profile), std::end(profile), [&](Stamp s) { return s.at == fn; }));
+        std::array<B, 24> fixture{0x48, 0x8d, 0x0d, 0, 0, 0, 0, 0xe8};
+        const U argument = Lock::object - at - 7, relative = fn - at - 12;
+        std::memcpy(fixture.data() + 3, &argument, 4);
+        std::memcpy(fixture.data() + 8, &relative, 4);
+        const Stamp call{0, row->len, row->digest};
+        EXPECT(verify(P(fixture.data()), call));
+        std::fill_n(fixture.begin() + 12, 6, B(0xcc));
+        EXPECT(verify(P(fixture.data()), call));
+        for (size_t i = 0; i < row->len; ++i) {
+            fixture[i] ^= 1;
+            EXPECT(!verify(P(fixture.data()), call));
+            fixture[i] ^= 1;
+        }
+    }
+}
+
+void subscriptions() {
+    for (auto error : {VISE_ERR_UNAVAILABLE, VISE_ERR_ALREADY_REGISTERED, VISE_ERR_NOT_FOUND}) {
+        for (int position = 1; position <= 5; ++position) {
+            Host isolated;
+            HookTest r;
+            r.status = error;
+            r.stopAt = position;
+            const auto response = isolated.subscribe(r.bridge, r.locations);
+            EXPECT(response == (error == VISE_ERR_UNAVAILABLE ? Registration::busy : Registration::declined));
+            EXPECT(r.good && r.calls == position && r.left == 0 && r.attempts == position - 1);
+            for (int i = 0; i < position - 1; ++i)
+                EXPECT(r.removed[i] == position - 1 - i);
+            EXPECT(!isolated.service.enabled);
+        }
+    }
+    Host isolated;
+    HookTest r;
+    r.blocked = 2;
+    r.stopAt = 5;
+    EXPECT(isolated.subscribe(r.bridge, r.locations) == Registration::declined);
+    EXPECT(r.good && r.attempts == 4 && r.left == 1 && !isolated.service.enabled);
+    r.blocked = 0;
+    EXPECT(isolated.release(r.bridge) && r.left == 0 && r.removed[4] == 2);
+    r.attempts = 0;
+    r.calls = 0;
+    r.stopAt = 6;
+    EXPECT(isolated.subscribe(r.bridge, r.locations) == Registration::ok && r.left == 5);
+    EXPECT(isolated.release(r.bridge) && r.good && !r.left && r.attempts == 5);
+    EXPECT(isolated.release(r.bridge) && r.attempts == 5);
+    r.attempts = 0;
+    r.calls = 0;
+    r.table[48] ^= 1;
+    EXPECT(isolated.subscribe(r.bridge, r.locations) == Registration::declined && r.calls == 2 && !r.left);
+    r.api.unregister_hook = nullptr;
+    EXPECT(isolated.subscribe(r.bridge, r.locations) == Registration::declined && r.calls == 2);
+    EXPECT(!isolated.schedule(Registration::declined, 10));
+    for (unsigned i = 0; i < 5; ++i) {
+        isolated.tried = true;
+        EXPECT(isolated.schedule(Registration::busy, 10 + i) && !isolated.tried &&
+               isolated.retryAt == 510 + i);
+    }
+    EXPECT(!isolated.schedule(Registration::busy, 20));
+    isolated.mode = VF_WARDROBE_PAUSED;
+    isolated.service.enabled = true;
+    isolated.service.signalReady = true;
+    isolated.tick(r.bridge, 600);
+    EXPECT(!isolated.service.enabled && !isolated.service.signalReady && isolated.retryAt == 850);
+    isolated.stop(r.bridge);
+    EXPECT(!isolated.tried && !isolated.busyAttempts && !isolated.retryAt &&
+           isolated.mode == VF_WARDROBE_IDLE);
+}
+void adapter() {
+    // No target image and no host services. The live layer must stay idle.
+    EXPECT(vf_wardrobe_status_v1() == 0);
+    EXPECT(host.install({}) == Registration::declined);
+    EXPECT(!checked::program(0) && !menuHandle(0, 0));
+    EXPECT(!decode(0, 0, 0, 0, {}));
+    Service svc;
+    Q args[]{13, kitClick}, answer = 0;
+    Service::Call call{P(args), P(&answer), 0};
+    EXPECT(!svc.marker(P(&call)));
+    svc.signalReady = true;
+    EXPECT(svc.marker(P(&call)) && answer == 1);
+    args[1] = 0;
+    EXPECT(!svc.marker(P(&call)));
+    args[1] = endClick;
+    EXPECT(svc.marker(P(&call)) && answer == 13);
+    EXPECT(svc.clicked.item == 0);
+}
+} // namespace
+int main() {
+    try {
+        adapter();
+        sharedLock();
+        subscriptions();
+        itemLists();
+        customOnePiece();
+        routes();
+        events();
+        runService();
+        worker();
+        std::cout << checks << " game adapter checks passed\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+}

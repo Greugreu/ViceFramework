@@ -24,7 +24,7 @@ namespace vf {
 namespace fs = std::filesystem;
 using Id = std::uint32_t;
 using Resource = std::uint64_t;
-inline constexpr char version[] = "0.3.0";
+inline constexpr char version[] = "0.4.0";
 inline constexpr size_t maxItems = 64, maxPacks = 64, maxPerPack = 24, maxFits = 32;
 Id planLayers(const vf_wardrobe_request_v1&, vf_wardrobe_plan_v1&) noexcept;
 inline constexpr std::string_view schemaName = "wardrobe.json";
@@ -53,6 +53,7 @@ inline Id identity(std::string_view pack, std::string_view item) {
 }
 enum class Actor { lucia, jason };
 enum class Source { model, kit, modmee, restyle, provider };
+enum class Coverage { useTemplate, preserveTorso };
 inline const char* actorName(Actor x) {
     return x == Actor::lucia ? "lucia" : "jason";
 }
@@ -92,6 +93,7 @@ struct Item {
     Id sku = 0, base = 0;
     Sale sale{};
     Layer layer = Layer::automatic;
+    Coverage coverage = Coverage::useTemplate;
     Source source{};
     // Only one source kind can be active. A zero fit key means an explicit "all".
     Id donor = 0;
@@ -101,6 +103,25 @@ struct Item {
     std::map<Id, std::string> fits;
     std::string key() const { return pack + "." + id; }
 };
+inline bool coverageAllowed(const Item& x, Id slot = 0) noexcept {
+    if (x.coverage == Coverage::useTemplate) return true;
+    if (x.coverage != Coverage::preserveTorso || (x.source != Source::model && x.source != Source::restyle))
+        return false;
+    const auto supports = [](Layer role) {
+        return role == Layer::top || role == Layer::outerwear || role == Layer::onePiece;
+    };
+    const auto assigned = x.layer == Layer::automatic ? inferLayer(x.base, x.sale.anchor) : x.layer;
+    // A hand-entered template can be unknown offline. Its actual slot must
+    // be supported before any model is loaded or catalog row is inserted.
+    return (assigned == Layer::automatic || supports(assigned)) &&
+           (!slot || supports(physicalLayer(slot, x.base)));
+}
+// Internal dependency IDs are deterministic, distinct from the sale key,
+// and never published as products, stock entries or preload mappings.
+inline std::array<Id, 2> coverageIds(const Item& x) {
+    const auto key = "vf.private." + x.key();
+    return {joaat(key + ".torso_root"), joaat(key + ".torso_style")};
+}
 struct Pack {
     std::string id, author;
     fs::path dir;

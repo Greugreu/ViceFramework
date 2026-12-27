@@ -309,6 +309,7 @@ class Sim {
     vise_tick_fn turn = nullptr;
     bool validImage = false, script = true;
     Fault fault = Fault::ok;
+    std::function<void(U)> afterCopy;
     std::string logs;
     FakeStream stream;
     Models models;
@@ -438,6 +439,7 @@ class Sim {
         }
         if (fault == Fault::badCopy) ++states[idx][0].material;
         if (fault == Fault::wrongPreset) ++entries[idx].preset;
+        if (afterCopy) afterCopy(idx);
         return true;
     }
     void* allocate(size_t n) {

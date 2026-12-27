@@ -71,8 +71,12 @@ template <class Engine> class Catalog {
           stream_(stream) {
         order_.reserve(library_.count());
         for (const auto& pack : library_.packs)
-            for (const auto& x : pack.items)
+            for (const auto& x : pack.items) {
                 productIds_.insert(x.sku);
+                if (x.coverage == Coverage::preserveTorso)
+                    for (Id id : coverageIds(x))
+                        productIds_.insert(id);
+            }
         deps.productIds = &productIds_;
         for (const auto& e : library_.errors)
             bridge.msg("skipped: %s", e.c_str());

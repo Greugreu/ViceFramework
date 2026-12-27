@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
-#include "store.hpp"
+#include "coverage.hpp"
 namespace vf::win {
 struct Swatch {
     U preset = 0, palette = 0;
@@ -86,16 +86,13 @@ struct Family {
 // A runtime garment owns its entire staging area. Only the engine's
 // checked, independently allocated copy is ever referenced by a sale.
 class Garment {
-    struct Attachment {
-        Q tag;
-        P object;
-    };
-    static_assert(sizeof(Attachment) == 16);
-    static constexpr size_t maxMaps = 4;
+    using Attachment = TorsoCoverage::Link;
+    static constexpr size_t maxMaps = TorsoCoverage::maxLinks;
     Family base_{}, source_{};
     std::array<Part, maxParts> staged_{};
     std::array<std::array<Attachment, maxMaps>, maxParts> maps_{};
     Record entry_{};
+    std::unique_ptr<TorsoCoverage> coverage_;
     bool restyle_ = false;
     bool sameOriginals(const Book& b) const noexcept {
         for (auto* family : {&base_, &source_}) {
@@ -188,6 +185,7 @@ class Garment {
     U layer() const noexcept { return entry_.layer; }
     U id() const noexcept { return entry_.id; }
     bool correct(const Book& b) const noexcept {
+        if (coverage_) return coverage_->verify(b, entry_, 3, P(this), sizeof *this);
         Kit k{};
         if (!entry_.id || !b.read(entry_.id, k)) return false;
         const auto& r = k.rec;
@@ -239,6 +237,7 @@ class Garment {
         P slot = 0;
         need(!entry_.id && b.locate(x.sku, slot) == Book::missing, "kit ID occupied or unreadable");
         need(b.count + 1 < b.groups * 16, "clothing table too close to capacity");
+        need(coverageAllowed(x, layerId), "incompatible torso coverage");
         need(base_.fill(b, x.base, layerId), "unsupported template ancestry or layer");
         const auto fits = states(base_);
         restyle_ = x.source == Source::restyle || (x.source == Source::model && x.donor);
@@ -271,6 +270,18 @@ class Garment {
             }
             copyMaps(a, j);
         }
+        if (x.coverage == Coverage::preserveTorso) {
+            // Validate every dependency and coverage map before binding
+            // resources. A different ancestry needs its own layout check.
+            Kit root{};
+            need(base_.depth == 2 && !base_.first.rec.n && base_.first.rec.parent == k.rec.id &&
+                     k.rec.id == base_.parents[0].id && k.rec.parent == base_.parents[1].id &&
+                     b.read(k.rec.parent, root) && base_.structuralRoot(root, layerId) &&
+                     (root.rec.layer == layerId || root.rec.layer == 0xa997270cu),
+                 "preserve_torso needs a finish, matching style and structural root");
+            coverage_ = std::make_unique<TorsoCoverage>();
+            coverage_->prepare(b, x, k, root.rec, entry_);
+        }
         if (x.source == Source::model) {
             // Resolve the state table before binding even the first file.
             std::map<std::string, Resource> plan;
@@ -286,15 +297,34 @@ class Garment {
                 auto& p = staged_[j];
                 need(mapping.at(p.state) != p.drawable, "model would reuse the template drawable");
                 p.drawable = mapping.at(p.state);
+                if (coverage_) {
+                    // The style and structural root describe the same
+                    // geometry as this fit, even on a creator's new model.
+                    coverage_->root.staged.parts[j].drawable = p.drawable;
+                    coverage_->style.staged.parts[j].drawable = p.drawable;
+                }
             }
         }
-        need(b.same(game.base) && sameOriginals(b) && b.locate(x.sku, slot) == Book::missing,
-             "clothing table changed before insertion");
-        need(game.insert(entry_), "catalog insertion declined");
-        Book now{};
-        need(now.refresh(game.base) && now.count == b.count + 1 && sameOriginals(now) && correct(now) &&
-                 now.same(game.base),
-             "new kit or source failed readback");
+        // Only the leaf is ever offered for sale. A failed support copy
+        // stops here before a listing, grant or preload mapping can exist.
+        const Record* rows[]{coverage_ ? &coverage_->root.staged.rec : nullptr,
+                             coverage_ ? &coverage_->style.staged.rec : nullptr, &entry_};
+        Book before = b;
+        for (U j = coverage_ ? 0u : 2u; j < 3; ++j) {
+            need(before.same(game.base) && sameOriginals(before) &&
+                     (!coverage_ || coverage_->unchanged(before)),
+                 "clothing table changed before insertion");
+            for (U i = j; i < 3; ++i)
+                need(before.locate(rows[i]->id, slot) == Book::missing, "kit ID no longer available");
+            need(game.insert(*rows[j]), "catalog insertion declined");
+            Book now{};
+            need(now.refresh(game.base) && now.count == before.count + 1 && sameOriginals(now) &&
+                     (coverage_ ? coverage_->verify(now, entry_, j + 1, P(this), sizeof *this)
+                                : correct(now)) &&
+                     now.same(game.base),
+                 "new kit or source failed readback");
+            before = now;
+        }
     }
 };
 } // namespace vf::win

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "session.hpp"
+#include "live/runtime.hpp"
 #include "ownership.hpp"
 #include "native_api.hpp"
 #include "preload_policy.hpp"
@@ -40,6 +41,7 @@ bool ui(vise_gameui_api_v1& table) noexcept;
 void serviceLog(bool warn, const char* line) noexcept;
 
 struct App {
+    live::Host wardrobe;
     Owner owner;
     std::mutex logLock;
     fs::path directory;
@@ -50,6 +52,7 @@ struct App {
     core::InlineHook tickHook, textHook;
     RestorePolicy restore;
     std::unique_ptr<Session> session;
+    bool paused{};
     std::atomic<ULONGLONG> due{0};
     std::atomic_flag busy{};
     explicit App(P base, fs::path location)
@@ -110,32 +113,35 @@ struct App {
         if (!library.count()) {
             for (const auto& e : library.errors)
                 bridge.msg("skipped: %s", e.c_str());
-            bridge.msg("no eligible products, standalone idle");
-            return false;
+            bridge.msg("no eligible products, checking the stock wardrobe");
         }
         P base = bridge.base;
         if (!supported(base) || !compatible(base, &bridge) || !matches(base + scriptTick, tickEntry) ||
-            !matches(base + textLookup, textEntry) || !matches(base + textExists, existsPrefix) ||
-            !matches(base + textExists + 14, existsSuffix)) {
+            (library.count() &&
+             (!matches(base + textLookup, textEntry) || !matches(base + textExists, existsPrefix) ||
+              !matches(base + textExists + 14, existsSuffix)))) {
             bridge.msg("unsupported image or modified service. Expected game 1.0.2.1.");
             return false;
         }
-        session = std::make_unique<Session>(bridge, plugins, std::move(library), Dependencies{}, &ui);
+        if (library.count())
+            session = std::make_unique<Session>(bridge, plugins, std::move(library), Dependencies{}, &ui);
         return true;
     }
     void connect() {
         const auto base = bridge.base;
-        need(core::register_native_store(services, base, imageSize, ready, serviceLog) == VISE_OK,
-             "retail service unavailable");
-        need(core::register_native_items(services, base, imageSize, ready, serviceLog) == VISE_OK,
-             "item service unavailable");
-        for (Q key : {kitLoaded, preload, itemAdd, priceSet, priceClear, setLike})
-            need(services.contains(key), "required item operation unavailable");
         std::string err;
-        if (!textHook.install(reinterpret_cast<void*>(base + textLookup),
-                              reinterpret_cast<void*>(&text::game_ui_text_lookup), textEntry,
-                              textEntry.size(), &err, &text::g_text_original))
-            throw Error("cannot reserve text lookup: " + err);
+        if (session) {
+            need(core::register_native_store(services, base, imageSize, ready, serviceLog) == VISE_OK,
+                 "retail service unavailable");
+            need(core::register_native_items(services, base, imageSize, ready, serviceLog) == VISE_OK,
+                 "item service unavailable");
+            for (Q key : {kitLoaded, preload, itemAdd, priceSet, priceClear, setLike})
+                need(services.contains(key), "required item operation unavailable");
+            if (!textHook.install(reinterpret_cast<void*>(base + textLookup),
+                                  reinterpret_cast<void*>(&text::game_ui_text_lookup), textEntry,
+                                  textEntry.size(), &err, &text::g_text_original))
+                throw Error("cannot reserve text lookup: " + err);
+        }
         if (!tickHook.install(reinterpret_cast<void*>(base + scriptTick), reinterpret_cast<void*>(&script),
                               tickEntry, tickEntry.size(), &err, &originalTick))
             throw Error("cannot reserve script tick: " + err);
@@ -157,11 +163,15 @@ struct App {
             due.store(now + 40, std::memory_order_relaxed);
             onScript = true;
             try {
-                session->tick(now);
-                core::keep_native_items();
-                core::keep_native_store();
+                if (!wardrobe.tried) wardrobe.start(bridge, directory.parent_path() / "plugins");
+                wardrobe.tick(bridge, now);
+                if (session && !paused) {
+                    session->tick(now);
+                    core::keep_native_items();
+                    core::keep_native_store();
+                }
             } catch (...) {
-                due.store(UINT64_MAX, std::memory_order_relaxed);
+                paused = true;
                 bridge.msg("registration paused after unexpected error");
             }
             onScript = false;
@@ -242,6 +252,7 @@ extern "C" __declspec(dllexport) int bbc_mod_init(uintptr_t base, uint32_t) noex
              "cannot retain module for session");
         auto app = local.release();
         instance.store(app, std::memory_order_release);
+        live::resident.store(&app->wardrobe, std::memory_order_release);
         app->connect();
     } catch (const std::exception& e) {
         if (auto app = instance.load(std::memory_order_acquire)) {

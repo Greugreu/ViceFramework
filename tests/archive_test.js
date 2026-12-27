@@ -74,7 +74,8 @@ async function equivalent(pack, large = true) {
     const report=exec(cli,['inspect',dir],{encoding:'utf8'}).split(/\r?\n/);
     for(const x of pack.items){
       const sku=api.productId(pack.namespace,x), role=api.placement(x).actual||'auto';
-      assert.ok(report.some(s=>s.includes('['+sku+']')&&s.endsWith(' / layer '+role)),
+      assert.ok(report.some(s=>s.includes('['+sku+']')&&s.endsWith(' / layer '+role)&&
+        s.includes(' / preserve_torso')===(x.coverage==='preserve_torso')),
         'CLI and Studio disagree for '+x.template+' on '+role);
     }
     exec(cli, ['pack', dir, target]);
@@ -118,6 +119,11 @@ async function main() {
     for(const row of choices.items)delete row.layer;
     await equivalent(choices,false);
   }
+  const sheer = example('layers');
+  sheer.items[1].coverage='preserve_torso';
+  await equivalent(sheer,false);
+  sheer.items[1].source={type:'restyle',kit:'33333333'};
+  await equivalent(sheer,false);
   for (const name of ['original','tailor','imports','resident','finishes','layers']) {
     const p = example(name);
     p.author = 'Atelier d’été · 夕';

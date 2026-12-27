@@ -94,7 +94,7 @@ void members(Value* obj, std::initializer_list<std::string_view> names) {
     }
 }
 Item readItem(Value* v, Pack& pack) {
-    members(v, {"id", "name", "finish", "actor", "template", "price", "shop", "source", "layer"});
+    members(v, {"id", "name", "finish", "actor", "template", "price", "shop", "source", "layer", "coverage"});
     Item x{};
     x.pack = pack.id;
     x.id = field(v, "id", 24);
@@ -167,6 +167,20 @@ Item readItem(Value* v, Pack& pack) {
         need(x.donor != x.base, "same source and template would duplicate a stock item");
     } else
         throw Error("unknown source type " + t);
+    if (yyjson_obj_get(v, "coverage")) {
+        const auto choice = field(v, "coverage", 24);
+        need(choice == "template" || choice == "preserve_torso", "unknown garment coverage");
+        if (choice == "preserve_torso") {
+            x.coverage = Coverage::preserveTorso;
+            need(coverageAllowed(x),
+                 "preserve_torso needs a model or restyle on a top, outerwear or one-piece");
+            const auto ids = coverageIds(x);
+            for (Id id : ids)
+                need(id && id != UINT32_MAX && id != 0xcd85e7ccu && ids[0] != ids[1] && id != x.sku &&
+                         id != x.base && id != x.sale.anchor && id != x.donor,
+                     "coverage ID conflict, choose a different item key");
+        }
+    }
     need(x.sku && x.sku != UINT32_MAX && x.sku != 0xcd85e7ccu, "reserved item ID");
     need(x.sku != x.donor && x.sku != x.base && x.sku != x.sale.anchor, "item ID collides with its source");
     return x;
@@ -241,7 +255,8 @@ Library resolve(std::vector<Pack> in) {
     }
     std::sort(in.begin(), in.end(), [](auto& a, auto& b) { return a.id < b.id; });
     std::map<std::string, size_t> namespaces, models;
-    std::map<Id, const Item*> items;
+    std::map<Id, const Item*> items, supports;
+    std::set<Id> sources;
     std::set<std::string> badPacks, badModels, badKeys;
     auto reject = [&](const Item& x, const std::string& why) {
         if (badKeys.insert(x.key()).second) r.errors.push_back(x.key() + ": " + why);
@@ -258,6 +273,7 @@ Library resolve(std::vector<Pack> in) {
         for (const auto& [stem, m] : p.models)
             if (!models.emplace(stem, i).second) badModels.insert(stem);
         for (const auto& x : p.items) {
+            sources.insert({x.base, x.sale.anchor, x.donor});
             const auto [prior, newId] = items.emplace(x.sku, &x);
             if (!newId) {
                 const auto msg = "duplicate product ID " + code(x.sku);
@@ -269,6 +285,14 @@ Library resolve(std::vector<Pack> in) {
     for (const auto& p : in) {
         if (badPacks.count(p.id)) continue;
         for (const auto& x : p.items) {
+            if (x.coverage == Coverage::preserveTorso) {
+                for (Id id : coverageIds(x)) {
+                    const auto [it, unique] = supports.emplace(id, &x);
+                    if (items.count(id) || sources.count(id) || !unique)
+                        reject(x, "private coverage ID conflict " + code(id));
+                    if (!unique) reject(*it->second, "private coverage ID conflict " + code(id));
+                }
+            }
             for (const auto& [state, model] : x.fits)
                 if (badModels.count(model)) reject(x, "duplicate model stem " + model);
             for (Id dep : {x.base, x.sale.anchor, x.donor}) {
@@ -296,9 +320,10 @@ Library resolve(std::vector<Pack> in) {
     return r;
 }
 std::string describe(const Item& x) {
+    const auto coverage = x.coverage == Coverage::preserveTorso ? " / preserve_torso" : "";
     return x.key() + " [" + code(x.sku) + "] " + actorName(x.actor) + " / " + x.name + " / " + x.finish +
            " / $" + std::to_string(x.sale.price) + " / " + code(x.sale.supplier) + " / " +
-           sourceName(x.source) + std::string(" / layer ") +
+           sourceName(x.source) + coverage + " / layer " +
            std::string(layerName(x.layer == Layer::automatic ? inferLayer(x.base, x.sale.anchor) : x.layer));
 }
 } // namespace vf

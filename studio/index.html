@@ -99,6 +99,13 @@
           <p class="hint" id="layerHint" role="status"></p>
         </div>
         <button id="matchLayer" type="button" class="full" hidden></button>
+        <label>Torso coverage<select id="coverage" aria-describedby="coverageHint">
+          <option value="template">Use template</option>
+          <option value="preserve_torso">Preserve torso</option>
+        </select></label>
+        <div class="placementNote">
+          <p class="hint" id="coverageHint" role="status"></p>
+        </div>
       </div>
       <h2><span>03</span>Store placement</h2>
       <div class="grid">
@@ -151,7 +158,7 @@
     </aside>
   </main>
   <footer>
-    <span>ViceFramework · 0.3.0 preview</span>
+    <span>ViceFramework · 0.4.0 preview</span>
     <span>Offline editor · No uploads or automatic saves</span>
   </footer>
   <dialog id="question">

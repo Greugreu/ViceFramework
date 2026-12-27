@@ -50,6 +50,57 @@ for (const [actor,shop,category,supplier,rack,anchor] of globalThis.ViceRacks){
 const outfit=api.read(fs.readFileSync(path.join(root,'example.layers','wardrobe.json'),'utf8'));
 const originalOutfit=api.serialize(outfit);
 const [swimTop,wrap,swimBottom,shorts]=outfit.items;
+const coverageSchema=require('../schema/wardrobe.v1.schema.json').$defs.item.properties.coverage;
+assert.deepEqual(coverageSchema.enum,['template','preserve_torso']);
+assert.equal(coverageSchema.default,'template');
+assert.deepEqual(api.coverageIds('sample.dunes',{id:'cape'}),['26EB0EFA','E8CE388E']);
+const sheer=api.read(originalOutfit);
+const cove=sheer.items[1];
+assert.ok(api.coverageAllowed(cove));
+cove.coverage='template';
+assert.deepEqual(api.read(api.serialize(sheer)),outfit);
+for(const value of [false,null,1,{},[],'','TEMPLATE','none']){
+  cove.coverage=value;
+  assert.throws(()=>api.read(api.serialize(sheer)),/torso coverage/);
+}
+cove.coverage='preserve_torso';
+assert.deepEqual(api.read(api.serialize(sheer)),sheer);
+assert.equal(api.productId(sheer.namespace,cove),api.productId(outfit.namespace,wrap));
+const duplicate=api.duplicate(sheer,1);
+assert.equal(sheer.items[duplicate].coverage,cove.coverage);
+assert.deepEqual(api.validate(sheer),[]);
+for(const dep of api.coverageIds(sheer.namespace,cove)){
+  assert.ok(!api.coverageIds(sheer.namespace,sheer.items[duplicate]).includes(dep));
+  cove.source.material=dep;
+  assert.throws(()=>api.read(api.serialize(sheer)),/overlaps/);
+  delete cove.source.material;
+  sheer.items[duplicate].source={type:'provider',module:'atelier',kit:dep};
+  delete sheer.items[duplicate].coverage;
+  assert.throws(()=>api.read(api.serialize(sheer)),/distinct product/);
+  sheer.items[duplicate].source=wrap.source;
+  sheer.items[duplicate].coverage='preserve_torso';
+}
+sheer.items.pop();
+for(const source of [
+  {type:'provider',module:'atelier',kit:'33333333'},
+  {type:'kit',kit:'33333333'},
+  {type:'modmee',entry:'example',appearance:'plain'},
+]){
+  cove.source=source;
+  assert.ok(!api.coverageAllowed(cove));
+  assert.throws(()=>api.read(api.serialize(sheer)),/Preserve torso/);
+}
+cove.source={type:'restyle',kit:'33333333'};
+assert.deepEqual(api.validate(sheer),[]);
+for(const [actor,,,supplier,rack,anchor,layer] of globalThis.ViceRacks){
+  const upper=['top','outerwear','one_piece'].includes(layer);
+  const x={...cove,actor,template:anchor,shop:{supplier,rack,anchor},layer};
+  for(let n=0;n<2;++n){
+    assert.equal(api.coverageAllowed(x),upper);
+    assert.equal(!api.validate({...sheer,items:[x]}).length,upper);
+    delete x.layer;
+  }
+}
 function orders(rows){
   if(!rows.length)return [[]];
   return rows.flatMap(x=>orders(rows.filter(y=>y!==x)).map(rest=>[x,...rest]));
