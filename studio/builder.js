@@ -154,6 +154,8 @@ globalThis.ViceBuilder = ({getPack, save, refresh}) => {
     $('adapterNote').textContent = requirements.length ?
       'Players need the VISE adapter and '+requirements.join(' and ')+'.' :
       'Players need one ViceFramework adapter.';
+    if(getPack().items.some(x=>Object.hasOwn(x,'layer')))
+      $('adapterNote').textContent+=' Use the layer-aware build. Version 0.2.0 cannot read explicit layers.';
     $('upload').hidden = !spec.files.length;
     $('manifestOnly').hidden = !!spec.files.length;
     $('requires').hidden = !spec.dependencies.length;

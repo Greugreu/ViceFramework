@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.0 · 27 December 2026
+
+**Plan outfits before you export.** Pack Studio now lets you assign each garment a layer and try combinations offline. Both adapters provide the same planning interface for wardrobe mods. **In-game layering requires a compatible wardrobe mod.** This release contains no clothes or changes to the stock wardrobe menus.
+
+### For creators
+
+- Choose **Automatic** or one of seven layers for a garment. The editor flags incompatible templates and shop placements. Changing the layer keeps the same product ID.
+- Open the [four-piece example](https://github.com/Greugreu/ViceFramework/blob/v0.3.0/examples/example.layers/wardrobe.json) in Pack Studio and select **Outfit**. Add the wrap, cutoffs and swim separates in any order. Remove one piece at a time without changing your exported pack.
+- See why a garment replaces another when they share a physical slot. Studio warns when two known templates share a group in their standard fit, including three Paneled Bustier finishes. Try boots in place of shoes while keeping a hat selected, or a jacket over a compatible one-piece.
+
+### For wardrobe mod developers
+
+- Both adapters export `vf_layer_lookup_v1` and `vf_layer_plan_v1`. Look up registered products and plan changes using the current outfit, the proposed outfit and the player's confirmed action.
+- The planner distinguishes chosen layers from bundled defaults. It supports removing a checked item, keeping a jacket over a one-piece and dropping a proposed footwear replacement while preserving socks and allowing a trouser cuff adjustment.
+- The Creator Kit includes a C++20 surface fitter for selection changes. Measure contact, tuck covered details and adjust the outer fabric within limits. The host supplies both surfaces and applies the result. See the [integration guide](https://github.com/Greugreu/ViceFramework/blob/v0.3.0/docs/layering.md#host-integration).
+
+### Updating from 0.2.0
+
+Close the game and back up your save and `vise_item_preload.txt`. Extract **one** adapter into the VODKA root. Keep existing v1 packs, item keys and preload entries. If you use VISE 1.0.0, enable Game UI text.
+
+Packs with an explicit `layer` field need a 0.3.0 adapter. Choose **Automatic** in Studio to omit that field for players on 0.2.0. Existing packs without the field still work.
+
+### What was tested
+
+Automated tests cover all 720 removal orders of a six-piece outfit, 576 Studio outfit orders, template conflicts, fitting on synthetic meshes and both Windows adapters. The [test guide](https://github.com/Greugreu/ViceFramework/blob/v0.3.0/docs/testing.md) distinguishes those checks from in-game testing. Studio cannot predict rigging, movement or clipping. Try your own exports in game.
+
+[Compare 0.2.0 with 0.3.0](https://github.com/Greugreu/ViceFramework/compare/v0.2.0...v0.3.0)
+
 ## 0.2.0 · 26 December 2026
 
 **Check your model, package it and install it.** Pack Studio now builds a clothing ZIP in the browser. The VISE adapter also discovers packs in active VISE packages and can list a garment supplied by another plugin.

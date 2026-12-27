@@ -2,16 +2,18 @@
 
 ## Scope
 
-ViceFramework 0.2.0 uses synthetic fixtures for automated tests. They exercise the compiled Windows entry points and a simulated shop without starting a game, opening a real save or executing a synthetic model.
+ViceFramework 0.3.0 uses synthetic fixtures for automated tests. They exercise the compiled Windows entry points and a simulated shop without starting a game, opening a real save or executing a synthetic model.
 
 In a separate live check on VISE 1.0.0, a native provider garment appeared as an unlocked listing, supported preview and purchase, and loaded from two different save slots on separate cold starts. The final provider test loaded the purchased garment together with a second custom garment on a cold start. The player confirmed the fit while standing and walking. The provider handled the fabric and mesh adjustment. Its private assets and fitting code are excluded from VF. Direct creator exports, the standalone adapter and Modmee links have fixture coverage only.
 
 | Suite | Coverage |
 | --- | --- |
 | `core` | JSON and identifier rules, model and Modmee metadata, conflicting names, fitting states, new slots, timeouts and withdrawal |
+| `layers` | Wear and Remove on identical proposals, independent tops and bottoms, jackets over shirts or one-piece outfits in both orders, changes under a coat, bundled defaults, conflicting slots, registry ownership, footwear fallback, trouser fit changes and all 720 removal orders of a six-piece outfit |
+| `fit` | Synthetic triangles, seams, covered ribbons, exposed ends, movement offsets and bounded adjustments |
 | `identity` | The fixed product ID for `sample.dunes.cape` across hosts |
 | `pack` | Pinned dependency files, generated fixture resources, ZIP member allowlist, duplicate exports and deterministic bytes |
-| `studio` | All 28 shop presets, example imports, validation, variants and agreement with CLI product IDs |
+| `studio` | All 33 shop presets and 82 typed template aliases, 224 shared-slot pairs, 31 standard-fit group warnings, 576 outfit orders, swaps between footwear templates, example imports, validation, variants and agreement with CLI product IDs |
 | `studio_export` | Browser model checks, missing and changed files, ID boundaries, cancellation, limits and byte-for-byte ZIP comparisons with the native packer |
 | `retail` | Catalog rows, labels, actor, layer, prices, independent meshes on one template, provider consent, existing kit IDs, shared stock, rollback, late kits and VISE plugin paths |
 | `standalone` | DLL startup and refusal paths, adapter ownership, text labels, private service dispatch, preload filtering and adapter switching against a simulated host |
@@ -41,7 +43,7 @@ cmake --build build/portable
 ctest --test-dir build/portable --output-on-failure
 ```
 
-Python 3.9+ enables `pack` and, on MSVC x64, `distribution`. Node 18+ enables `studio` and `studio_export`. Both tools are optional for compiling. Install both before configuring to exercise all eight suites in the combined Windows build. Use `ctest --test-dir build -C Release -N` to see which suites were enabled. The DLL-only configuration skips loading the ASI, and the ASI-only configuration has no native service dependency.
+Python 3.9+ enables `pack` and, on MSVC x64, `distribution`. Node 18+ enables `studio` and `studio_export`. Both tools are optional for compiling. Install both before configuring to exercise all ten suites in the combined Windows build. Use `ctest --test-dir build -C Release -N` to see which suites were enabled. The DLL-only configuration skips loading the ASI, and the ASI-only configuration has no native service dependency.
 
 ## Check a distribution
 
@@ -59,12 +61,17 @@ When adding a source file to this project, mark original code with `SPDX-License
 6. Open each reference-only example. Confirm the dependency list and manifest-only ZIP. Studio cannot check a live Modmee library or provider.
 7. Change a single item to [Native provider](pack-format.md#native-provider). Use `atelier` and `EBD00002`. Verify the displayed product ID, separate ASI dependency and manifest-only ZIP. Reopen the JSON and check that `inspect` reports the same ID. A module path or a `.asi` suffix must block export.
 
+8. Open `example.layers` and choose **Outfit**. Select all four products, then remove the inner top. The wrap and both lower pieces should remain checked. Export the JSON and check that all four items retain their assigned layers.
+9. Switch just the wrap from **Top** to **Inner bottom**. Check that the editor flags the conflict and blocks export. Apply the suggested rack only if you intend to change the template. The product ID should remain `42FE4350`.
+
 For an optional automated browser run, install Python Playwright in a test environment and use an installed Edge browser. The browser context runs offline. The script creates synthetic files in temporary storage and discards the downloads. It covers the file pickers, drag and drop, correction of a bad model, shared finishes, duplicate fit IDs, screen widths and ZIP contents.
 
 ```powershell
 python tests/studio_browser.py --channel msedge
-python tests/studio_browser.py --channel msedge --kit path\to\extracted\CreatorKit
+python tests/studio_browser.py --channel msedge --kit path\to\extracted\CreatorKit --cli path\to\extracted\CreatorKit\ViceFramework.exe
 ```
+
+The optional `--cli` path lets the script inspect and rebuild the four-piece pack with your compiled checker. The test compares the 12 synthetic model files, the exported manifest, all four layer names and product IDs.
 
 Omit `--channel msedge` to use Playwright's own Chromium if installed. Playwright is optional for contributors. Running Pack Studio itself requires only a browser.
 
@@ -83,6 +90,9 @@ Omit `--channel msedge` to use Playwright's own Chromium if installed. Playwrigh
 - [ ] With VISE, test one shared pack and one active package on the same rack. Verify both products and the originals. On a disposable setup, test a duplicate namespace and a product ID collision. Confirm the log identifies each conflict and unrelated registrations survive.
 - [ ] With a consenting provider, confirm one listing under the existing kit ID, correct appearance, an unchanged stock neighbor and both cold and menu reloads. On a separate test copy wearing stock clothes, stop the provider and check that its listing disappears without removing unrelated items.
 - [ ] With VISE and Modmee, verify the exact active picture or plain kit. Confirm that missing or unloaded dependencies withhold the linked listing and leave unrelated garments available.
+- [ ] With a compatible wardrobe host, try two compatible items in each selection order. Change just the inner piece, then reselect a checked piece. Only that piece should come off. Cancel a preview and verify that it cannot restore a previously removed item. Check that the correct layer survives returning to free roam.
+- [ ] Choose a one-piece and a compatible coat. Repeat in reverse order. Change just the inner top and then the inner bottom. The two outer pieces should remain selected unless the actual slots or exclusion groups conflict.
+- [ ] With socks, trousers and a shirt equipped, change from sneakers to boots. Remove the boots and leave the selection on that row for a few seconds. Check that the sneakers stay off, that socks and clothing stay selected and that trouser cuffs can adjust. Switch racks and return to check for a delayed replacement.
 - [ ] Equip stock clothing, save separately, close the game and move a pack outside the loader directory. Confirm a clean restart and intact unrelated purchases. Preserve rollback copies throughout.
 
 If a test fails, preserve the original save. Report the failing stage and a short redacted log excerpt. Keep private libraries and game assets local.

@@ -228,6 +228,12 @@
         "template": {
           "$ref": "#/$defs/hash"
         },
+        "layer": {
+          "description": "How to combine this piece with other garments. Omit to use the template’s role. The template and anchor must support the requested layer.",
+          "type": "string",
+          "enum": ["auto", "under_top", "top", "outerwear", "under_bottom", "bottom", "one_piece", "accessory"],
+          "default": "auto"
+        },
         "price": {
           "type": "integer",
           "minimum": 1,

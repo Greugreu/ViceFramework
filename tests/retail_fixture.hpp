@@ -7,6 +7,35 @@
 namespace mock {
 using namespace vf;
 using namespace vf::win;
+// Use the C ABI exactly as a wardrobe host would, in both Windows binaries.
+inline void checkLayerExports(HMODULE module) {
+    auto lookup = std::bit_cast<vf_layer_lookup_fn_v1>(GetProcAddress(module, "vf_layer_lookup_v1"));
+    auto plan = std::bit_cast<vf_layer_plan_fn_v1>(GetProcAddress(module, "vf_layer_plan_v1"));
+    CHECK(plan && lookup);
+    vf_layer_profile_v1 profile{91, 1, 200};
+    CHECK(!lookup(200, &profile) && !profile.abi && !profile.item);
+    CHECK(!lookup(200, nullptr));
+
+    vf_wardrobe_request_v1 q{};
+    vf_wardrobe_plan_v1 p{};
+    q.abi = VF_LAYER_ABI;
+    q.before_count = q.incoming_count = 1;
+    q.before[0] = {200, 30, 2, 55, VF_LAYER_INNER_TOP, 1, 0, 1};
+    q.incoming[0] = {300, 31, 3, 56, VF_LAYER_TOP, 2, 0, 1};
+    CHECK(plan(&q, &p) == VF_LAYER_CHANGE && p.abi == VF_LAYER_ABI && p.count == 1);
+    CHECK(p.edits[0].add_item == 200 && p.edits[0].add_fit == 30 && p.edits[0].slot == 2);
+    // The identical two snapshots represent a different action when the
+    // player explicitly deselects the first row and the game sends history.
+    q.action = VF_LAYER_REMOVE;
+    q.selected = 200;
+    CHECK(plan(&q, &p) == VF_LAYER_CHANGE && p.count == 1);
+    CHECK(p.edits[0].remove_item == 300 && p.edits[0].remove_fit == 31 && !p.edits[0].add_item);
+    CHECK(plan(nullptr, &p) == VF_LAYER_REJECT && !p.abi && !p.count && !p.edits[0].remove_item);
+    CHECK(plan(&q, nullptr) == VF_LAYER_REJECT);
+    q.abi++;
+    CHECK(plan(&q, &p) == VF_LAYER_REJECT && !p.abi && !p.count);
+}
+
 using namespace fixture;
 struct Menu {
     U key;
