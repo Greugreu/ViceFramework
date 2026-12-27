@@ -106,7 +106,7 @@ for(const [id,layer] of Object.entries(globalThis.ViceLayerAliases)){
 }
 // Known mesh and training templates can share the same exclusive slot.
 // Shared exclusion groups are fit-dependent, so keep both picks to inspect.
-assert.equal(Object.keys(globalThis.ViceLayerAliases).length,78);
+assert.equal(Object.keys(globalThis.ViceLayerAliases).length,82);
 const fitSample = id => ({actor:'lucia',template:id.toLowerCase(),shop:{anchor:id}});
 const issues={slot:0,group:0};
 for(const rule of globalThis.ViceFitRules){
@@ -125,7 +125,24 @@ for(const rule of globalThis.ViceFitRules){
     issues[rule.reason]++;
   }
 }
-assert.deepEqual(issues,{slot:224,group:28});
+assert.deepEqual(issues,{slot:224,group:31});
+// These bustier finishes share one standard group, separate from the
+// other tops and inner tops. Check membership independently of the table.
+const bustier=fitSample('7B0E2420');
+const finishes=['02DAD88B','5A98B754','6D3B06AC'];
+for (const [id,role] of Object.entries(globalThis.ViceLayerAliases)) {
+  if (role!=='under_top') continue;
+  const inner=fitSample(id), expected=finishes.includes(id)?'group':undefined;
+  assert.equal(api.fitIssue(bustier,inner),expected);
+  assert.equal(api.fitIssue(inner,bustier),expected);
+}
+for (const id of finishes) {
+  const inner=fitSample(id);
+  assert.equal(api.placement(inner).actual,'under_top');
+  assert.equal(api.fitIssue(fitSample('1DDBB195'),inner),undefined);
+  assert.deepEqual(api.tryLayer([bustier],inner),[bustier,inner]);
+  assert.deepEqual(api.tryLayer([inner],bustier),[inner,bustier]);
+}
 assert.deepEqual(api.tryLayer([fitSample('0FC8E536')],swimTop),[fitSample('0FC8E536'),swimTop]);
 // Compare every typed shortcut against the exported native reader. Use
 // one reference item at a time so no game models or other packs are needed.

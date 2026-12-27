@@ -323,6 +323,9 @@ void sharedSlots() {
         checkTemplate(id, 0xac641c9a, Layer::outerwear, Actor::jason);
     checkTemplate(0x67350368, 0x7a4cdfc3, Layer::accessory, Actor::jason);
     checkTemplate(0x03473c39, 0x34596ce1, Layer::underTop, Actor::lucia);
+    checkTemplate(0x7b0e2420, 0x96b79275, Layer::top, Actor::lucia);
+    for (Id id : {0x02dad88bu, 0x5a98b754u, 0x6d3b06acu})
+        checkTemplate(id, 0xa997270c, Layer::underTop, Actor::lucia);
     checkTemplate(0x063f7dd9, 0x4e347dc1, Layer::underBottom, Actor::lucia);
     checkTemplate(0xdb670846, 0xb26e035d, Layer::onePiece, Actor::lucia);
     checkTemplate(0xec90aa99, 0xac82ad6b, Layer::onePiece, Actor::lucia);

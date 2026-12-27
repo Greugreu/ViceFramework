@@ -8,7 +8,7 @@
 
 - Choose **Automatic** or one of seven layers for a garment. The editor flags incompatible templates and shop placements. Changing the layer keeps the same product ID.
 - Open the [four-piece example](https://github.com/Greugreu/ViceFramework/blob/v0.3.0/examples/example.layers/wardrobe.json) in Pack Studio and select **Outfit**. Add the wrap, cutoffs and swim separates in any order. Remove one piece at a time without changing your exported pack.
-- See why a garment replaces another when they share a physical slot. Studio also warns when two known templates share a group in their standard fit. Try boots in place of shoes while keeping a hat selected, or a jacket over a compatible one-piece.
+- See why a garment replaces another when they share a physical slot. Studio warns when two known templates share a group in their standard fit, including three Paneled Bustier finishes. Try boots in place of shoes while keeping a hat selected, or a jacket over a compatible one-piece.
 
 ### For wardrobe mod developers
 

@@ -80,6 +80,9 @@ constexpr Layer templateLayer(std::uint32_t id) noexcept {
     case 0x705f51a4u:
     case 0x8da08c26u:
     case 0x9f022ee9u:
+    case 0x02dad88bu:
+    case 0x5a98b754u:
+    case 0x6d3b06acu:
         return Layer::underTop;
     case 0x684cddebu:
     case 0x2ee664f4u:
@@ -99,6 +102,7 @@ constexpr Layer templateLayer(std::uint32_t id) noexcept {
     case 0x676c52ccu:
     case 0x6cac4f35u:
     case 0x7a6deab8u:
+    case 0x7b0e2420u:
         return Layer::top;
     case 0x20603c91u:
     case 0x43420234u:
