@@ -35,13 +35,13 @@ The warnings use sampled templates. They leave the pack unchanged, and an unlist
 
 The optional field sits on the item beside `template`. For example, a top can use `"template": "2EE664F4"` and `"layer": "top"`. Duplicating the item copies its layer. Changing the layer keeps its product ID. Check the rig and any custom fits again after changing the template.
 
-Use the 0.3.0 development Creator Kit and a matching adapter for explicit layers, including an explicit `"layer": "auto"`. The public 0.2.0 parser rejects unknown fields. Choose **Automatic** in Studio to omit the field on export for older players. Studio also omits a hand-written `"layer": "auto"` when you reopen and export the pack. Existing v1 packs need no conversion.
+Use the 0.3.0 Creator Kit and a matching adapter for explicit layers, including an explicit `"layer": "auto"`. The 0.2.0 parser rejects unknown fields. Choose **Automatic** in Studio to omit the field on export for older players. Studio also omits a hand-written `"layer": "auto"` when you reopen and export the pack. Existing v1 packs need no conversion.
 
 ## What the wardrobe can do
 
 Both adapters list the role of each registered item. A compatible wardrobe host uses ViceFramework’s planner to keep compatible clothing in either selection order and to remove a checked garment without adding its predecessor. The host supplies the player’s confirmed action. Previewing a row must never count as a selection.
 
-Installing the adapter alone gives you pack validation, registration and the planning interface. The live wardrobe integration is being tested separately. The game still controls unsupported menus, item ownership, saving and any minimum clothing rules. Two garments cannot use the same physical slot. A layer label cannot split geometry or guarantee a good fit.
+Installing the adapter alone gives you pack validation, registration and the planning interface. A separate wardrobe mod must apply the plan in game. The game still controls unsupported menus, item ownership, saving and any minimum clothing rules. Two garments cannot use the same physical slot. A layer label cannot split geometry or guarantee a good fit.
 
 For custom outfits, export the pieces separately and leave any optional straps or inserts on the piece that owns them. Check coverage in motion, in the wardrobe mirror and at different distances. A custom model can share a template with a stock garment while using a different mesh.
 

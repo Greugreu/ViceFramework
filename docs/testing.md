@@ -13,7 +13,7 @@ In a separate live check on VISE 1.0.0, a native provider garment appeared as an
 | `fit` | Synthetic triangles, seams, covered ribbons, exposed ends, movement offsets and bounded adjustments |
 | `identity` | The fixed product ID for `sample.dunes.cape` across hosts |
 | `pack` | Pinned dependency files, generated fixture resources, ZIP member allowlist, duplicate exports and deterministic bytes |
-| `studio` | All 33 shop presets and 78 typed template aliases, 224 shared-slot pairs, 28 standard-fit group warnings, 576 outfit orders, swaps between footwear templates, example imports, validation, variants and agreement with CLI product IDs |
+| `studio` | All 33 shop presets and 82 typed template aliases, 224 shared-slot pairs, 31 standard-fit group warnings, 576 outfit orders, swaps between footwear templates, example imports, validation, variants and agreement with CLI product IDs |
 | `studio_export` | Browser model checks, missing and changed files, ID boundaries, cancellation, limits and byte-for-byte ZIP comparisons with the native packer |
 | `retail` | Catalog rows, labels, actor, layer, prices, independent meshes on one template, provider consent, existing kit IDs, shared stock, rollback, late kits and VISE plugin paths |
 | `standalone` | DLL startup and refusal paths, adapter ownership, text labels, private service dispatch, preload filtering and adapter switching against a simulated host |
@@ -43,7 +43,7 @@ cmake --build build/portable
 ctest --test-dir build/portable --output-on-failure
 ```
 
-Python 3.9+ enables `pack` and, on MSVC x64, `distribution`. Node 18+ enables `studio` and `studio_export`. Both tools are optional for compiling. Install both before configuring to exercise all nine suites in the combined Windows build. Use `ctest --test-dir build -C Release -N` to see which suites were enabled. The DLL-only configuration skips loading the ASI, and the ASI-only configuration has no native service dependency.
+Python 3.9+ enables `pack` and, on MSVC x64, `distribution`. Node 18+ enables `studio` and `studio_export`. Both tools are optional for compiling. Install both before configuring to exercise all ten suites in the combined Windows build. Use `ctest --test-dir build -C Release -N` to see which suites were enabled. The DLL-only configuration skips loading the ASI, and the ASI-only configuration has no native service dependency.
 
 ## Check a distribution
 
