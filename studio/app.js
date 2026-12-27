@@ -137,6 +137,15 @@
       known?'Matches template':'Check in game');
     text('layerHint',error||(!known?'The game will verify this custom template. ': '')+explain);
     $('layer').setAttribute('aria-invalid',error?'true':'false');
+    const preserve=x.coverage==='preserve_torso', supported=api.coverageAllowed(x);
+    val('coverage',x.coverage||'template');
+    $('coverage').disabled=!supported&&!preserve;
+    $('coverage').options[1].disabled=!supported;
+    $('coverage').setAttribute('aria-invalid',preserve&&!supported?'true':'false');
+    text('coverageHint',!supported?
+      (preserve?'Choose Use template for this item. ':'')+'Preserve torso works with model or material variants of tops, outerwear and one-pieces.':
+      preserve?'Keep the torso visible under sheer fabric. The adapter checks the template in game.':
+        'Use the template’s body visibility. For sheer fabric, choose Preserve torso.');
     $('matchLayer').hidden=!suggestion;
     text('matchLayer',suggestion?'Use '+suggestion[1]+' / '+suggestion[2]+' template and rack':'');
   }
@@ -311,6 +320,11 @@
   $('layer').onchange=()=>{
     if($('layer').value==='auto')delete item().layer;
     else item().layer=$('layer').value;
+    changed();
+  };
+  $('coverage').onchange=()=>{
+    if($('coverage').value==='template')delete item().coverage;
+    else item().coverage=$('coverage').value;
     changed();
   };
   $('matchLayer').onclick=()=>{

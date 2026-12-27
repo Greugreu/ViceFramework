@@ -52,6 +52,7 @@ add_library(vf_services STATIC
     "${vf_src}/hook_memory.cpp"
     "${vf_src}/thread_suspend.cpp"
     "${vf_src}/jump_hook.cpp"
+    "${vf_src}/entry_hook.cpp"
     "${vf_src}/inline_hook.cpp")
 target_compile_features(vf_services PRIVATE cxx_std_20)
 target_include_directories(vf_services SYSTEM PUBLIC "${vf_upstream}/include")
@@ -59,5 +60,6 @@ target_include_directories(vf_services PRIVATE "${vf_src}" src/win vendor/vise)
 target_compile_options(vf_services PRIVATE /utf-8 /permissive- /W3 /guard:cf /Gy /Gw)
 add_library(vf_native SHARED src/win/native.cpp src/win/layer_api.cpp)
 target_link_libraries(vf_native PRIVATE vf_sdk vf_services)
+target_compile_definitions(vf_native PRIVATE VF_NATIVE_WARDROBE=1)
 set_target_properties(vf_native PROPERTIES OUTPUT_NAME "ViceFramework" ARCHIVE_OUTPUT_NAME "vf_native")
 vf_options(vf_native)

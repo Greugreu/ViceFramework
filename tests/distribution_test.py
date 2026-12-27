@@ -104,7 +104,7 @@ def main():
                         n for n in source_names if n.startswith("examples/") and n.endswith("/wardrobe.json")
                     }
                 else:
-                    layer_api = {"vf_layer_lookup_v1", "vf_layer_plan_v1"}
+                    layer_api = {"vf_layer_lookup_v1", "vf_layer_plan_v1", "vf_wardrobe_status_v1"}
                     if "Standalone" in archive:
                         assert entry == "mods/ViceFramework.dll" and exports == layer_api | {"bbc_mod_init"}
                     else:

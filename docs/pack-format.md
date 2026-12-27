@@ -120,6 +120,7 @@ To check collisions across a collection, put each namespace directory directly u
 | `name` and `finish` | Distinct visible labels, 1–64 UTF-8 bytes each. No padding or control characters. |
 | `template` | Stock wearable item ID. Determines the purchase template, physical slot and fitting behavior. |
 | `layer` | Optional [clothing layer](layering.md). Omit for automatic placement. Explicit values require 0.3.0 or later. |
+| `coverage` | Optional [torso coverage](#torso-coverage). Omit for template visibility. An explicit value requires 0.4.0 or later. |
 | `price` | Whole dollars from 1 to 10,000,000. |
 | `shop.supplier` | Inclusion rule for the retailer that can sell the new item. |
 | `shop.rack` | Retail category containing the stock anchor. |
@@ -132,7 +133,17 @@ For `model`, `restyle`, `kit` and `modmee`, the product ID is the lowercase Jenk
 
 Keep the actor and template unchanged for released IDs. Never reuse a product ID for another garment. VF checks for collisions across the shared folder and active VISE packages. A duplicate namespace blocks both packs. See [conflict handling](compatibility.md#vise-startup-and-updates).
 
-Pack Studio includes 28 [starting presets](../studio/racks.js). Selecting a preset sets the stock template and all three shop IDs. Edit the template afterward if another cut shares that actor and layer. Runtime checks are authoritative. A retailer mod can change the catalog.
+Pack Studio includes 33 [starting presets](../studio/racks.js). Selecting a preset sets the stock template and all three shop IDs. Edit the template afterward if another cut shares that actor and layer. Runtime checks are authoritative. A retailer mod can change the catalog.
+
+## Torso coverage
+
+Some opaque templates hide part of the torso beneath the fabric. If the background shows through a sheer top, choose **Layering → Torso coverage → Preserve torso**. Both adapters support this option for compatible `model` and `restyle` items on the Top, Outerwear and One-piece layers. The mesh and material still need to support transparency. Check for clipping in motion.
+
+For example, to try a sheer version of the [Cove Wrap Top](../examples/example.layers/wardrobe.json), add `"coverage": "preserve_torso"` alongside `"layer": "top"` on the `cove` item. Leave the other products alone. Keep the same item key when correcting an existing product. Give a separately purchasable finish a new key.
+
+- **Use template** is the default. Pack Studio omits the field on export so existing manifests stay compatible. An explicit `"coverage": "template"` means the same thing. Resident kits, Modmee entries and provider items keep their original coverage.
+- **Preserve torso** creates private copies of the template’s root and style for this product and clears only the torso mask in each supported fitting state. Other masks, including dress and skirt coverage, stay intact. The original items and player unlocks stay unchanged.
+- The adapter checks the actual slot, record layout, masks, private IDs and independent copies before listing the product. If a check fails it withholds that item. Check the log and try a compatible template or **Use template**. Studio and `inspect` can validate a manifest offline, but only the game can verify those records.
 
 ## Source choices
 

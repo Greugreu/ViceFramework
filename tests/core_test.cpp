@@ -22,6 +22,36 @@ void manifest() {
         rejects([&] { parseId(hex); }, "");
     auto bad = [&](const std::string& data, const char* why) { rejects([&] { parse(data, {}); }, why); };
     CHECK(x.layer == Layer::automatic && describe(x).ends_with(" / layer auto"));
+    CHECK(x.coverage == Coverage::useTemplate);
+    auto cover = [](const std::string& data, const std::string& value = "\"preserve_torso\"") {
+        return replace(data, "\"name\"", "\"coverage\":" + value + ",\"name\"");
+    };
+    CHECK(parse(cover(text, "\"template\""), {}).items[0].coverage == Coverage::useTemplate);
+    const auto covered = parse(cover(text), {});
+    const auto& sheer = covered.items[0];
+    CHECK(sheer.coverage == Coverage::preserveTorso && sheer.sku == x.sku);
+    CHECK(coverageIds(sheer) == std::array<Id, 2>{0x26eb0efau, 0xe8ce388eu});
+    CHECK(describe(sheer).find("preserve_torso") != std::string::npos);
+    CHECK(parse(cover(pack(product("cape", material))), {}).items[0].sku == x.sku);
+    for (auto invalid : {"null", "true", "\"Template\"", "{}", "[]", "0", "\"hide_torso\""})
+        bad(cover(text, invalid), "coverage");
+    bad(cover(cover(text)), "duplicate field");
+    for (auto wrong :
+         {linked, external, std::string(R"({"type":"provider","module":"atelier","kit":"12345678"})")})
+        bad(cover(pack(product("cape", wrong))), "preserve_torso");
+    bad(cover(replace(text, "22222222", "DF709AA2")), "preserve_torso");
+    bad(cover(replace(text, "\"name\"", "\"layer\":\"accessory\",\"name\"")), "preserve_torso");
+    for (auto id : coverageIds(sheer)) {
+        auto stock = parse(pack(product("other", external), "sample.other"), {});
+        stock.items[0].sku = id;
+        const auto conflict = resolve({stock, covered});
+        CHECK(conflict.count() == 1 && conflict.packs[0].id == stock.id && conflict.errors.size() == 1);
+        stock.items[0].sku = 42;
+        stock.items[0].donor = id;
+        const auto donor = resolve({covered, stock});
+        CHECK(donor.count() == 1 && donor.packs[0].id == stock.id && donor.errors.size() == 1);
+        bad(cover(replace(text, "22222222", code(id))), "coverage ID conflict");
+    }
     for (auto role : layerNames) {
         const auto named = replace(text, "\"name\"", "\"layer\":\"" + std::string(role) + "\",\"name\"");
         const auto copy = parse(named, {}).items.front();

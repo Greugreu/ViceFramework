@@ -282,6 +282,29 @@ def exercise(page, kit, work, cli=None):
     check_widths(".tabs", "#outfit", "#tryPieces")
     page.set_viewport_size({"width": 1280, "height": 900})
     assert json.loads(download("#download", "wardrobe.json")) == outfit
+    expect(field("#coverage")).to_be_disabled()
+    field("#items button").nth(1).click()
+    expect(field("#coverage")).to_be_enabled()
+    field("#coverage").select_option("preserve_torso")
+    expect(field("#coverageHint")).to_contain_text("visible")
+    expect(field("#sku")).to_have_text(products[1])
+    sheer = json.loads(json.dumps(outfit))
+    sheer["items"][1]["coverage"] = "preserve_torso"
+    assert json.loads(download("#download", "wardrobe.json")) == sheer
+    field("#items button").nth(3).click()
+    expect(field("#coverage")).to_be_disabled()
+    field("#items button").nth(1).click()
+    expect(field("#coverage")).to_have_value("preserve_torso")
+    field("#type").select_option("kit")
+    field("#kit").fill("33333333")
+    expect(field("#coverage")).to_have_attribute("aria-invalid", "true")
+    expect(field("#buildZip")).to_be_disabled()
+    field("#coverage").select_option("template")
+    expect(field("#coverage")).to_be_disabled()
+    expect(field("#buildZip")).to_be_enabled()
+    field("#type").select_option("model")
+    expect(field("#coverage")).to_be_enabled()
+    assert json.loads(download("#download", "wardrobe.json")) == outfit
     for index, item in enumerate(outfit["items"]):
         field("#items button").nth(index).click()
         expect(field("#layer")).to_have_value(item["layer"])
@@ -383,6 +406,13 @@ def exercise(page, kit, work, cli=None):
             with zipfile.ZipFile(packed) as cli_pack:
                 assert sorted(cli_pack.namelist()) == sorted(archive.namelist())
                 assert all(cli_pack.read(name) == archive.read(name) for name in archive.namelist())
+    page.keyboard.press("Escape")
+    field("#items button").nth(1).click()
+    field("#coverage").select_option("preserve_torso")
+    field("#buildZip").click()
+    expect(field("#adapterNote")).to_contain_text("0.4.0")
+    with zipfile.ZipFile(io.BytesIO(download("#saveZip", "example.layers.zip"))) as archive:
+        assert json.loads(archive.read(prefix + "wardrobe.json")) == sheer
     assert not errors, errors
 
 

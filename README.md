@@ -6,17 +6,17 @@
 
 Your mesh defines the garment's shape. Export it as a rigged, game-compatible model and describe it in `wardrobe.json`. ViceFramework registers the model under its own name, assigns a stable product ID and adds a separate shop listing, price and wardrobe entry. The stock clothing stays available. A pack can contain one original design, several different shapes or optional finishes that share a mesh.
 
-**0.3.0 technical preview** · [Changelog](CHANGELOG.md) · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
+**0.4.0 technical preview** · [Changelog](CHANGELOG.md) · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
 
-**New in 0.3.0** · [Assign layers and plan outfits in Pack Studio](docs/layering.md). Try a jacket over a dress or change the swimwear under a wrap. Automatic placement works with existing v1 packs. Explicit layers require a 0.3.0 adapter. **In-game layering requires a compatible wardrobe mod** that uses the adapter’s planning interface.
+**New in 0.4.0** · [Layer clothing in the game](docs/layering.md) with either adapter, even without a custom pack. Change a compatible underlayer while keeping the outer garment, or remove individual worn pieces. Pack Studio also has an optional [torso coverage setting](docs/pack-format.md) for sheer garments.
 
-### [Download ViceFramework 0.3.0](https://github.com/Greugreu/ViceFramework/releases/tag/v0.3.0)
+### [Download ViceFramework 0.4.0](https://github.com/Greugreu/ViceFramework/releases/tag/v0.4.0)
 
-- **[Creator Kit](https://github.com/Greugreu/ViceFramework/releases/download/v0.3.0/ViceFramework-0.3.0-CreatorKit-win64.zip)** — Check exported models and build an installable ZIP in Pack Studio. [Start with an original garment](docs/pack-format.md#your-first-original-garment).
-- **[VISE adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.3.0/ViceFramework-0.3.0-VISE-win64.zip)** — Use with VISE 1.0.0. Also listed on [VISE Mods](https://vise.website/mod/viceframework-vise).
-- **[Standalone adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.3.0/ViceFramework-0.3.0-Standalone-win64.zip)** — Use with VODKA when VISE is absent.
+- **[Creator Kit](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.0/ViceFramework-0.4.0-CreatorKit-win64.zip)** — Check exported models and build an installable ZIP in Pack Studio. [Start with an original garment](docs/pack-format.md#your-first-original-garment).
+- **[VISE adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.0/ViceFramework-0.4.0-VISE-win64.zip)** — Use with VISE 1.0.0. Also listed on [VISE Mods](https://vise.website/mod/viceframework-vise).
+- **[Standalone adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.0/ViceFramework-0.4.0-Standalone-win64.zip)** — Use with VODKA when VISE is absent.
 
-Install one adapter. Keep your v1 packs, item keys and preload file when updating. Each ZIP includes the matching source and changelog. [SHA-256 checksums](https://github.com/Greugreu/ViceFramework/releases/download/v0.3.0/SHA256SUMS.txt) · [Build from source](#build-the-zips)
+Install one adapter. Keep your v1 packs, item keys and preload file when updating. Each ZIP includes the matching source and changelog. [SHA-256 checksums](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.0/SHA256SUMS.txt) · [Build from source](#build-the-zips)
 
 We verified a [native provider](docs/pack-format.md#native-provider) garment in game on VISE 1.0.0, from shop preview through purchase and cold startup. Direct imports of original models have [fixture coverage](docs/testing.md). Test your own export on a copy of your save to check rigging, fit and persistence.
 
@@ -28,6 +28,12 @@ We verified a [native provider](docs/pack-format.md#native-provider) garment in 
 | VODKA with VISE 1.0.0 | `plugins/ViceFramework.asi` | The same packs, plus active Modmee entries and kits from cooperating VISE plugins |
 
 **Standalone needs neither a VISE installation nor Modmee.** It compiles selected MIT-licensed VISE services into the DLL. Both adapters share the same pack folder, product IDs and preload file. A process-wide guard blocks a second registration owner.
+
+## Layer clothing in game
+
+With either adapter installed, open the home or trunk wardrobe. Pick a bikini or bra and a compatible top in either order. To swap just the inner piece, choose a different one. To take a piece off, select its checked row again and choose **Remove**. You can try this with clothes you already own.
+
+Check the log for `Live wardrobe active`. Known Lucia cuts get automatic fitting as their models load. Slotted items still have to be compatible, and some poses can clip. See [how layering works](docs/layering.md) and [what to do if another mod owns the wardrobe](docs/compatibility.md#live-wardrobe).
 
 The [Creator Kit](docs/pack-format.md) works offline. You only need the game adapter when testing a garment in the game. You can also [build the ZIPs](#build-the-zips) with CMake and Python.
 
@@ -62,6 +68,7 @@ Open [`studio/index.html`](studio/index.html) from an extracted checkout or Crea
 - Pick a unique model key for each new shape. Pack Studio lists the exact filenames to use. Supply the base, `+hi` and `+lo` levels for each model.
 - For a second design, choose **Add item** and give it a different model key. To offer another finish of the same cut, choose **Variant** and use a compatible material kit.
 - Set **Clothing layer** for each item or leave it on **Automatic**. Open **Outfit** to try [four independent pieces](examples/example.layers/wardrobe.json) in either order. The preview stays in Studio.
+- For a sheer top or dress, check [torso coverage](docs/pack-format.md) before export. Keep the template setting on opaque garments.
 - Select **Build ZIP**. Drop your exported ZDDs or choose the models folder. The [file checks](docs/pack-format.md#check-models-and-build-a-zip) show the expected internal ID for each shape. You can reselect just one corrected file.
 - Choose **Download ZIP**. The ZIP includes the current `wardrobe.json` and each required level once. Players extract it at the VODKA root with one adapter installed.
 

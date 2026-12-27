@@ -4,7 +4,7 @@ Open **Pack Studio → Layering** for the selected item. **Automatic** uses the 
 
 **Try the four-piece example.** Open [example.layers](../examples/example.layers/wardrobe.json) in Pack Studio. It contains two swim pieces, a wrap top and cutoffs, each with a separate product key. Add your own three model files per garment. The example contains no game assets.
 
-For example, to sell a cropped top and a bikini top separately, create two items with different item keys. Set the first to **Top** and choose **De’Luge Swimwear / Crop Tops**. Set the second to **Inner top** and choose **De’Luge Swimwear / Bikini Tops**. Each gets its own price, model and product ID. In a wardrobe with a compatible layer integration, the player can change the bikini while keeping the cropped top.
+For example, to sell a cropped top and a bikini top separately, create two items with different item keys. Set the first to **Top** and choose **De’Luge Swimwear / Crop Tops**. Set the second to **Inner top** and choose **De’Luge Swimwear / Bikini Tops**. Each gets its own price, model and product ID. In a supported wardrobe with either 0.4.0 adapter, the player can change the bikini while keeping the cropped top.
 
 | Studio choice | `layer` value | Typical use |
 | --- | --- | --- |
@@ -35,19 +35,25 @@ The warnings use sampled templates. They leave the pack unchanged, and an unlist
 
 The optional field sits on the item beside `template`. For example, a top can use `"template": "2EE664F4"` and `"layer": "top"`. Duplicating the item copies its layer. Changing the layer keeps its product ID. Check the rig and any custom fits again after changing the template.
 
-Use the 0.3.0 Creator Kit and a matching adapter for explicit layers, including an explicit `"layer": "auto"`. The 0.2.0 parser rejects unknown fields. Choose **Automatic** in Studio to omit the field on export for older players. Studio also omits a hand-written `"layer": "auto"` when you reopen and export the pack. Existing v1 packs need no conversion.
+Explicit layers need the 0.3.0 Creator Kit and adapter or later, including an explicit `"layer": "auto"`. The 0.2.0 parser rejects unknown fields. Choose **Automatic** in Studio to omit the field on export for older players. Studio also omits a hand-written `"layer": "auto"` when you reopen and export the pack. Existing v1 packs need no conversion.
 
-## What the wardrobe can do
+## Layer clothes in the game
 
-Both adapters list the role of each registered item. A compatible wardrobe host uses ViceFramework’s planner to keep compatible clothing in either selection order and to remove a checked garment without adding its predecessor. The host supplies the player’s confirmed action. Previewing a row must never count as a selection.
+Both 0.4.0 adapters include the in-game wardrobe controls. Install one, start the game and use clothing you own in the **home or trunk wardrobe**. The store, story outfits and inventory still follow the game’s rules. No custom pack is required.
 
-Installing the adapter alone gives you pack validation, registration and the planning interface. A separate wardrobe mod must apply the plan in game. The game still controls unsupported menus, item ownership, saving and any minimum clothing rules. Two garments cannot use the same physical slot. A layer label cannot split geometry or guarantee a good fit.
+1. Choose a bra or bikini and a compatible top, in either order. To swap the inner piece, select another one under the same top. Try the same with bikini bottoms and shorts.
+2. Select a checked piece again and use **Remove**. VF keeps other compatible pieces and filters automatic replacements from that wardrobe visit. You can explicitly pick a removed item again. Check footwear separately when changing to a dress.
+3. Wait for the selected models to load before judging the fit. Check the front and back and try walking. The fitter adjusts supported Lucia garments at selection, and restores them as the outfit changes. It can hide known sewn-in extras and tuck covered bows. Loose ends, unusual cuts and animated poses can still clip.
+
+Two pieces cannot occupy one physical slot. VF leaves unknown or conflicting requests to the game. It does not change ownership, unlock items or replace the character model. For sheer tops and dresses, [torso coverage](pack-format.md) and the material’s transparency are separate settings.
 
 For custom outfits, export the pieces separately and leave any optional straps or inserts on the piece that owns them. Check coverage in motion, in the wardrobe mirror and at different distances. A custom model can share a template with a stock garment while using a different mesh.
 
 ## Host integration
 
-Use [the C header](../include/viceframework_wardrobe.h) with one loaded adapter. Resolve both exports from the same module. Keep it loaded while calling them. The API deals only in values.
+Use [the C header](../include/viceframework_wardrobe.h) with one loaded adapter. Resolve exports from the same module and keep it loaded while calling them. The API deals only in values.
+
+From 0.4.0, `vf_wardrobe_status_v1()` reports whether the adapter is idle (0), actively handling wardrobe and fit (1), deferring to a recognized wardrobe host (2) or paused after a failure (3). Check this when your mod also handles outfit changes. Avoid a second writer to the same selection, mesh or menu. An idle adapter might still be starting up. To supply an independent integration, [disable VF’s built-in wardrobe](compatibility.md#live-wardrobe) before launch. The planning and pack services remain available.
 
 1. Call `vf_layer_lookup_v1` with the product ID. A successful response identifies its actor, template, anchor, physical slot and layer. A zero cut means the geometry is unknown. Use a host’s own verified catalog for stock garments.
 2. Submit only clothing rows from the current and proposed outfits to `vf_layer_plan_v1`. Set `eligible` only for pieces that can be carried from the previous outfit. Give shoes and boots the same nonzero family if they share a wardrobe category. Keep socks in their own family. Include the precise bundled item on the outer row when known. Group zero means the host must verify groups later.

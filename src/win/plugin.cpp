@@ -3,6 +3,7 @@
 #include "ownership.hpp"
 #include "plugin_paths.hpp"
 #include "packages.hpp"
+#include "live/runtime.hpp"
 namespace {
 using namespace vf;
 using namespace vf::win;
@@ -27,13 +28,16 @@ bool stopped = false;
 ULONGLONG nextTry = 0;
 void VISE_CALL onTick(void*, double) {
     const auto now = GetTickCount64();
-    if (stopped || now < nextTry) return;
+    if (now < nextTry) return;
     nextTry = now + 40;
     try {
         if (!bridge.ready()) {
             nextTry = now + 500;
             return;
         }
+        if (!live::host.tried) live::host.start(bridge, pluginsDir());
+        live::host.tick(bridge, now);
+        if (stopped) return;
         if (!active) {
             const auto dir = pluginsDir();
             const auto deps = loadedCompanions(dir);
@@ -67,6 +71,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* api) {
     if (!api || api != bridge.api) return;
     if (vise_handle_valid(bridge.tick)) api->unregister_tick(api->ctx, bridge.tick);
+    live::host.stop(bridge);
     delete active;
     active = nullptr;
     bridge = {};

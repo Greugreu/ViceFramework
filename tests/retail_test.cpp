@@ -4,6 +4,7 @@
 #include "plugin_paths.hpp"
 #include "session.hpp"
 #include "providers.hpp"
+#include "coverage.hpp"
 #include "packages.hpp"
 using namespace mock;
 namespace {
@@ -588,6 +589,7 @@ int wmain(int argc, wchar_t** argv) {
         pairs();
         models();
         structuralParent();
+        coverage::exercise();
         independentModels();
         modmee();
         faults();

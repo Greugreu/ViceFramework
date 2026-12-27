@@ -5,6 +5,14 @@
 // In-process, value-only policy API for wardrobe hosts. Both game adapters
 // expose vf_layer_plan_v1 and vf_layer_lookup_v1. No ownership changes,
 // game pointers, display names or executable callbacks belong in a pack.
+// Resolve vf_wardrobe_status_v1 at runtime (0.4.0+). The return value
+// describes the live menu integration only. Pack registration is separate.
+#define VF_WARDROBE_IDLE 0u
+#define VF_WARDROBE_ACTIVE 1u
+#define VF_WARDROBE_DELEGATED 2u
+#define VF_WARDROBE_PAUSED 3u
+typedef uint32_t (*vf_wardrobe_status_fn_v1)(void);
+
 #define VF_LAYER_ABI 1u
 #define VF_LAYER_ROWS 32u
 #define VF_LAYER_EDITS 7u

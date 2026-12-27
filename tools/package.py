@@ -89,7 +89,8 @@ def creator(build, source):
         "Choose a clothing layer or leave Automatic selected. See docs/layering.md.\r\n"
         "Open examples/example.layers/wardrobe.json, then choose Outfit to try four pieces.\r\n"
         "Host developers can use include/viceframework_fit.hpp for selection-time fitting.\r\n"
-        "Preview choices stay in Studio. Explicit layers require a 0.3.0 adapter.\r\n"
+        "Preview choices stay in Studio. Both 0.4.0 adapters include live wardrobe layering.\r\n"
+        "For compatible sheer models or restyles, choose Preserve torso before exporting.\r\n"
         "Use Build ZIP to check the files, then Download ZIP for an installable pack.\r\n"
         "Use Export JSON to save the manifest on its own.\r\n"
         "See docs/pack-format.md for the model requirements and naming rules.\r\n"
@@ -109,7 +110,7 @@ def runtime(build, name, source):
     )
     files = {}
     notices(files, source, PLUGINS)
-    files[folder + filename] = binary(build / filename, (*exports, "vf_layer_plan_v1", "vf_layer_lookup_v1"))
+    files[folder + filename] = binary(build / filename, (*exports, "vf_layer_plan_v1", "vf_layer_lookup_v1", "vf_wardrobe_status_v1"))
     files[PLUGINS + "packs/"] = b""
     note = (
         "VODKA loads mods/ViceFramework.dll. Use this build without VISE.\r\n"
@@ -131,7 +132,9 @@ def runtime(build, name, source):
         "vise_item_preload.txt before testing. Do not remove packs while equipped.\r\n"
         "Before a switch, close the game and move the old adapter outside its loader folder.\r\n"
         "Keep packs and the shared preload file in place. See the compatibility guide.\r\n"
-        "The adapter reports garment layers. In-game combinations need a compatible wardrobe host.\r\n"
+        "Live wardrobe layering is built in. Try compatible clothes in the home or trunk wardrobe.\r\n"
+        "Select a checked piece to remove it. Some cuts share slots or may clip in motion.\r\n"
+        "To keep only pack registration, create plugins/ViceFramework/disable-wardrobe.txt and restart.\r\n"
         "The included source ZIP contains docs/compatibility.md and docs/layering.md.\r\n"
     ).encode()
     return files
