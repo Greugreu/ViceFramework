@@ -15,7 +15,9 @@ struct TorsoCoverage {
     };
     struct Alternate {
         U layer, pad;
-        Q flags;
+        // The game assigns one byte when it copies the enabled flag.
+        // The remaining bytes before the child list vary by allocation.
+        B enabled, reserved[7];
         Span children;
     };
     struct Link {
@@ -23,6 +25,7 @@ struct TorsoCoverage {
         P object;
     };
     static_assert(sizeof(Zone) == 36 && sizeof(Alternate) == 32 && sizeof(Link) == 16);
+    static_assert(offsetof(Alternate, enabled) == 8 && offsetof(Alternate, children) == 16);
     static_assert(offsetof(Part, tail) == 0x44 && sizeof(Part) == 0xb8);
     static constexpr size_t primary = 0x60, secondary = 0x78, maxLinks = 4;
     static constexpr U torso = 0xb4d9d470, lower = 0x9583343f, other = 0x397a7c2f;
@@ -74,7 +77,7 @@ struct TorsoCoverage {
             constexpr W counts[]{2, 2, 1};
             for (W j = 0; j < 3; ++j) {
                 const auto& row = alternate[j];
-                if (row.layer != layers[j] || row.flags != 1 || row.children.capacity != counts[j] ||
+                if (row.layer != layers[j] || row.enabled != 1 || row.children.capacity != counts[j] ||
                     !children(row.children, counts[j]))
                     return false;
             }
@@ -208,7 +211,7 @@ struct TorsoCoverage {
         for (size_t i = 0; i < rows.size(); ++i) {
             const auto& a = rows[i];
             const auto& expected = maps[j].alternate[i];
-            if (a.layer != expected.layer || a.flags != expected.flags ||
+            if (a.layer != expected.layer || a.enabled != expected.enabled ||
                 !children(a.children, expected.children.count) ||
                 !memory.remember(a.children.list, a.children.count, true))
                 return false;
