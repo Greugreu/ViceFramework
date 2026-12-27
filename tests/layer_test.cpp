@@ -124,6 +124,30 @@ void mix() {
     run(request({jacket, top}, {mesh, jacket}), VF_LAYER_KEEP);
     run(request({top}, {jacket, dress}), VF_LAYER_KEEP);
     run(request({dress}, {shorts}), VF_LAYER_KEEP);
+    // The second choice must work in either order. The dress is one
+    // garment even when the game drops it along with both inner layers.
+    CHECK(run(request({jacket}, {dress})).edits[0].add_item == jacket.item);
+    CHECK(run(request({dress}, {jacket})).edits[0].add_item == dress.item);
+    const auto covered = run(request({dress, bikini, bottom}, {jacket}));
+    CHECK(covered.count == 3 && covered.edits[0].add_item == bikini.item &&
+          covered.edits[1].add_item == dress.item && covered.edits[2].add_item == bottom.item);
+    run(request({dress}, {jacket, shorts}), VF_LAYER_KEEP);
+    run(request({dress}, {jacket, top}), VF_LAYER_KEEP);
+    run(request({dress, jacket}, {jacket}, dress.item), VF_LAYER_KEEP);
+    run(request({dress, jacket}, {dress}, jacket.item), VF_LAYER_KEEP);
+    auto unavailable = request({dress}, {jacket});
+    unavailable.before[0].eligible = 0;
+    run(unavailable, VF_LAYER_KEEP);
+    auto overlap = request({dress}, {jacket});
+    overlap.before[0].group = overlap.incoming[0].group = 14;
+    run(overlap, VF_LAYER_REJECT);
+    // When the native preview keeps only one of two outer garments
+    // while changing a base layer, preserve the other eligible choice.
+    CHECK(run(request({dress, jacket}, {jacket, bottom})).edits[0].add_item == dress.item);
+    CHECK(run(request({dress, jacket}, {dress, bikini})).edits[0].add_item == jacket.item);
+    run(request({dress, jacket}, {top, bottom, jacket}), VF_LAYER_KEEP);
+    run(request({dress, jacket}, {shorts, bikini, jacket}), VF_LAYER_KEEP);
+    run(request({dress, jacket}, {dress, bottom}, jacket.item), VF_LAYER_CHANGE);
     auto x = run(request({dress, bottom}, {bikini}));
     CHECK(x.count == 2 && x.edits[0].add_item == dress.item && x.edits[1].add_item == bottom.item);
     auto shared = request({top}, {bikini});
@@ -271,6 +295,42 @@ void independentAccessories() {
     } while (std::next_permutation(order.begin(), order.end()));
     CHECK(sequences == 720);
 }
+void sharedSlots() {
+    // The logical role must agree in the manifest, live registry and
+    // actor-specific lookup even on cuts that share a slot with an outer.
+    win::LayerRegistry db;
+    auto checkTemplate = [&](Id id, Id slot, Layer expected, Actor actor) {
+        CHECK(inferLayer(id, id) == expected);
+        CHECK(physicalLayer(slot, id) == expected);
+        CHECK(compatibleLayer(expected, id, id, slot));
+        Item item{};
+        item.actor = actor;
+        item.base = item.sale.anchor = id;
+        item.sku = 99;
+        CHECK(db.put(&item, item, slot));
+        vf_layer_profile_v1 value{};
+        CHECK(db.get(item.sku, value) && value.layer == Id(expected) && value.slot == slot);
+        CHECK(value.actor == (actor == Actor::jason ? 2u : 1u));
+        db.erase(&item);
+        item.layer = expected == Layer::top ? Layer::underTop : Layer::top;
+        CHECK(!db.put(&item, item, slot));
+    };
+    for (Id id : {0x2a8b7f69u, 0x7641dbfbu, 0xae080664u, 0xe244eee5u, 0xf4001253u})
+        checkTemplate(id, 0x34596ce1, Layer::underTop, Actor::jason);
+    for (Id id : {0x44dbe88bu, 0x569d8c0eu, 0x79cdd26eu, 0x8c207713u, 0xafa93e24u})
+        checkTemplate(id, 0x4e347dc1, Layer::underBottom, Actor::jason);
+    for (Id id : {0x20603c91u, 0x43420234u, 0x590d2dcau})
+        checkTemplate(id, 0xac641c9a, Layer::outerwear, Actor::jason);
+    checkTemplate(0x67350368, 0x7a4cdfc3, Layer::accessory, Actor::jason);
+    checkTemplate(0x03473c39, 0x34596ce1, Layer::underTop, Actor::lucia);
+    checkTemplate(0x063f7dd9, 0x4e347dc1, Layer::underBottom, Actor::lucia);
+    checkTemplate(0xdb670846, 0xb26e035d, Layer::onePiece, Actor::lucia);
+    checkTemplate(0xec90aa99, 0xac82ad6b, Layer::onePiece, Actor::lucia);
+    CHECK(physicalLayer(0xb26e035d, 123) == Layer::automatic);
+    CHECK(!compatibleLayer(Layer::automatic, 0x2a8b7f69, mesh.item, mesh.slot));
+    CHECK(!compatibleLayer(Layer::underTop, 0x2a8b7f69, 0x2a8b7f69, 0x4e347dc1));
+    CHECK(!compatibleLayer(Layer::underBottom, 0x44dbe88b, 0x44dbe88b, 0x34596ce1));
+}
 void profiles() {
     for (size_t i = 0; i < layerNames.size(); ++i)
         CHECK(parseLayer(layerNames[i]) == static_cast<Layer>(i));
@@ -327,6 +387,7 @@ int main() {
         mix();
         replayOutfits();
         profiles();
+        sharedSlots();
         std::cout << checks << " layer checks passed\n";
     } catch (const std::exception& e) {
         std::cerr << e.what() << "\n";

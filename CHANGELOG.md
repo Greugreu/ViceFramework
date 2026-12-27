@@ -7,6 +7,8 @@
 - The validator and both adapters check layer assignments. An item keeps its product ID when its layer changes.
 - Wardrobe integrations can look up a listed garment and request a plan to combine compatible layers or remove a checked piece. The plan keeps the player’s choices separate from bundled items and previous outfits.
 - Pack Studio treats shoes and boots as alternatives and leaves other accessories in place. Wardrobe hosts can remove checked footwear while keeping socks and accepting a new cuff fit for the same trousers.
+- Pack Studio recognises more hand-entered templates for both characters, including sports base layers. **Outfit** explains why a shared slot replaces a piece and flags pairs that share a group in the standard fit.
+- The planner keeps a compatible jacket and one-piece together in either order, including when you change an inner layer.
 - Host developers can use the C++20 surface fitter in the Creator Kit to measure contact, adjust flexible details and fit the outer fabric when a selection changes.
 - [Layering guide](docs/layering.md) explains the seven choices, the adapter requirement and which fit checks still need the game.
 

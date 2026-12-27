@@ -11,7 +11,7 @@ For example, to sell a cropped top and a bikini top separately, create two items
 | Automatic | Omit the field | Infer placement from the template |
 | Inner top | `under_top` | Bras, bandeaus and bikini tops |
 | Top | `top` | Shirts, tanks and shrugs |
-| Outerwear | `outerwear` | Jackets or coats over a compatible shirt |
+| Outerwear | `outerwear` | Jackets or coats over a compatible shirt or one-piece |
 | Inner bottom | `under_bottom` | Underwear and bikini bottoms |
 | Bottom | `bottom` | Skirts, shorts and pants |
 | One-piece | `one_piece` | Dresses, jumpsuits and swimsuits covering both halves |
@@ -24,11 +24,12 @@ For example, to sell a cropped top and a bikini top separately, create two items
 Open **Outfit** beside **Pack files**. Click pieces to add them. Click a checked piece again to remove just that piece. Try the swim top and cutoffs in the example, then add the wrap and swim bottoms. Removing the wrap leaves both swim pieces and the cutoffs selected.
 
 - Each actor has a separate preview. Choose an item for that actor in the item list to see it.
-- Selecting another finish for the same layer replaces the first. A one-piece takes the place of a top and bottom together. A jacket can stay over it.
+- Selecting another finish for the same layer replaces the first. A one-piece takes the place of a top and bottom together. A compatible jacket can stay over it. You can put the jacket on first or last.
 - You can keep a hat on when you change shoes. Studio treats the built-in footwear templates as alternatives, so choosing boots takes off the sandals. Other accessories replace each other when they share a template. The game checks additional slot and fit restrictions.
+- Some training gear and mesh tops share physical slots with base layers. When both templates are known to share a slot, **Outfit** keeps your latest choice. If the pieces share a group in their standard fit, Studio keeps both selected and shows a warning. A different fitting state can change the group. Try a compatible template or verify the exact fit in game.
 - **Clear** resets the preview for this character. Preview choices never change the exported items or set a player's outfit.
 
-A custom template that Studio cannot classify needs an explicit layer to participate in the preview. Use **Automatic** if you prefer the runtime to decide. You can still build that pack.
+The warnings use sampled templates. They leave the pack unchanged, and an unlisted pairing still needs a game check. A custom template that Studio cannot classify needs an explicit layer to participate in the preview. Use **Automatic** if you prefer the runtime to decide. You can still build that pack.
 
 ## Save and share
 

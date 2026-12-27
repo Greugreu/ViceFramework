@@ -101,8 +101,52 @@ for(const [id,layer] of Object.entries(globalThis.ViceLayerAliases)){
   const copy=api.create(), row=copy.items[0];
   row.template=id.toLowerCase(); row.shop.anchor=id;
   assert.equal(api.placement(row).actual,layer);
-  row.layer='accessory';
+  row.layer=layer==='accessory'?'top':'accessory';
   assert.ok(api.placement(row).error);
+}
+// Known mesh and training templates can share the same exclusive slot.
+// Shared exclusion groups are fit-dependent, so keep both picks to inspect.
+assert.equal(Object.keys(globalThis.ViceLayerAliases).length,78);
+const fitSample = id => ({actor:'lucia',template:id.toLowerCase(),shop:{anchor:id}});
+const issues={slot:0,group:0};
+for(const rule of globalThis.ViceFitRules){
+  for(const a of rule.outerIds)for(const b of rule.innerIds){
+    const outside=fitSample(a), inside=fitSample(b);
+    assert.equal(api.placement(outside).actual,rule.outer);
+    assert.equal(api.placement(inside).actual,rule.inner);
+    for(const [x,y] of [[outside,inside],[inside,outside]]){
+      assert.equal(api.fitIssue(x,y),rule.reason);
+      const kept=rule.reason==='slot'?[jacket,y]:[jacket,x,y];
+      assert.deepEqual(api.tryLayer([jacket,x],y),kept);
+      assert.deepEqual(api.tryLayer(kept,y),kept.slice(0,-1));
+      assert.equal(api.fitIssue({...x,actor:'jason'},y),undefined);
+      assert.equal(api.fitIssue({...x,template:'AE007EFE'},y),undefined);
+    }
+    issues[rule.reason]++;
+  }
+}
+assert.deepEqual(issues,{slot:224,group:28});
+assert.deepEqual(api.tryLayer([fitSample('0FC8E536')],swimTop),[fitSample('0FC8E536'),swimTop]);
+// Compare every typed shortcut against the exported native reader. Use
+// one reference item at a time so no game models or other packs are needed.
+const temp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'vf-roles-'));
+const testPack=path.join(temp,'example.resident');
+const manifest=path.join(testPack,'wardrobe.json');
+fs.mkdirSync(testPack);
+try {
+  const fixture=JSON.parse(fs.readFileSync(path.join(root,'example.resident','wardrobe.json'),'utf8'));
+  const [row]=fixture.items;
+  for(const [id,layer] of Object.entries(globalThis.ViceLayerAliases)){
+    row.template=row.shop.anchor=id;
+    fs.writeFileSync(manifest, JSON.stringify(fixture));
+    const native=exec(cli,['inspect',testPack],{encoding:'utf8'});
+    assert.ok(native.includes('/ layer '+layer+'\n')||native.includes('/ layer '+layer+'\r\n'),id+' '+native);
+    assert.equal(api.placement(row).actual,layer);
+  }
+} finally {
+  if(fs.existsSync(manifest))fs.unlinkSync(manifest);
+  fs.rmdirSync(testPack);
+  fs.rmdirSync(temp);
 }
 for (const layer of Object.keys(api.layers).filter(k=>k!=='auto'))
   assert.ok(globalThis.ViceRacks.some(r=>r[0]==='lucia' && r[6]===layer));
