@@ -84,6 +84,15 @@ const hat={...wrap,layer:'accessory',template:'258122D1',shop:{anchor:'258122D1'
 const shoe={...hat,template:'2837B2DA',shop:{anchor:'2837B2DA'}};
 const heel={...shoe,template:'2837b2da'};
 assert.deepEqual(api.tryLayer([hat,shoe],heel),[hat,heel]);
+const boots={...hat,template:'161FE7D1',shop:{anchor:'161FE7D1'}};
+const sandals={...hat,template:'01732501',shop:{anchor:'01732501'}};
+const customBoots={...boots,template:'AE007EFE'};
+for(const pair of [boots,sandals,customBoots]){
+  const worn=api.tryLayer([hat,shoe,swimTop,shorts],pair);
+  assert.deepEqual(worn,[hat,swimTop,shorts,pair]);
+  assert.deepEqual(api.tryLayer(worn,pair),[hat,swimTop,shorts]);
+  assert.deepEqual(api.tryLayer(worn,hat),[swimTop,shorts,pair]);
+}
 assert.equal(api.serialize(outfit),originalOutfit);
 const layerPack=api.create(), sample=layerPack.items[0];
 assert.equal(api.placement(sample).actual,'bottom');

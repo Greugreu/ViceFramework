@@ -9,11 +9,11 @@ In a separate live check on VISE 1.0.0, a native provider garment appeared as an
 | Suite | Coverage |
 | --- | --- |
 | `core` | JSON and identifier rules, model and Modmee metadata, conflicting names, fitting states, new slots, timeouts and withdrawal |
-| `layers` | Wear and Remove on identical proposals, independent tops and bottoms, jackets, one-piece outfits, bundled defaults, conflicting slots and registry ownership |
+| `layers` | Wear and Remove on identical proposals, independent tops and bottoms, jackets, one-piece outfits, bundled defaults, conflicting slots, registry ownership, footwear fallback, trouser fit changes and all 720 removal orders of a six-piece outfit |
 | `fit` | Synthetic triangles, seams, covered ribbons, exposed ends, movement offsets and bounded adjustments |
 | `identity` | The fixed product ID for `sample.dunes.cape` across hosts |
 | `pack` | Pinned dependency files, generated fixture resources, ZIP member allowlist, duplicate exports and deterministic bytes |
-| `studio` | All 33 shop presets, layer choices, 576 outfit orders, example imports, validation, variants and agreement with CLI product IDs |
+| `studio` | All 33 shop presets, layer choices, 576 outfit orders, swaps between footwear templates, example imports, validation, variants and agreement with CLI product IDs |
 | `studio_export` | Browser model checks, missing and changed files, ID boundaries, cancellation, limits and byte-for-byte ZIP comparisons with the native packer |
 | `retail` | Catalog rows, labels, actor, layer, prices, independent meshes on one template, provider consent, existing kit IDs, shared stock, rollback, late kits and VISE plugin paths |
 | `standalone` | DLL startup and refusal paths, adapter ownership, text labels, private service dispatch, preload filtering and adapter switching against a simulated host |
@@ -91,6 +91,7 @@ Omit `--channel msedge` to use Playwright's own Chromium if installed. Playwrigh
 - [ ] With a consenting provider, confirm one listing under the existing kit ID, correct appearance, an unchanged stock neighbor and both cold and menu reloads. On a separate test copy wearing stock clothes, stop the provider and check that its listing disappears without removing unrelated items.
 - [ ] With VISE and Modmee, verify the exact active picture or plain kit. Confirm that missing or unloaded dependencies withhold the linked listing and leave unrelated garments available.
 - [ ] With a compatible wardrobe host, try two compatible items in each selection order. Change just the inner piece, then reselect a checked piece. Only that piece should come off. Cancel a preview and verify that it cannot restore a previously removed item. Check that the correct layer survives returning to free roam.
+- [ ] With socks, trousers and a shirt equipped, change from sneakers to boots. Remove the boots and leave the selection on that row for a few seconds. Check that the sneakers stay off, that socks and clothing stay selected and that trouser cuffs can adjust. Switch racks and return to check for a delayed replacement.
 - [ ] Equip stock clothing, save separately, close the game and move a pack outside the loader directory. Confirm a clean restart and intact unrelated purchases. Preserve rollback copies throughout.
 
 If a test fails, preserve the original save. Report the failing stage and a short redacted log excerpt. Keep private libraries and game assets local.

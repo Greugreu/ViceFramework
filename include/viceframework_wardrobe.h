@@ -45,6 +45,8 @@ typedef struct vf_wardrobe_request_v1 {
 } vf_wardrobe_request_v1;
 
 typedef struct vf_clothing_edit_v1 {
+    // Side is 1 for upper, 2 for lower, 3 for both. Zero is a drop
+    // confined to the checked accessory slot or family, including footwear.
     // At least one key must be nonzero. A carry may replace an automatic layer.
     uint32_t side, slot, remove_item, remove_fit, add_item, add_fit;
 } vf_clothing_edit_v1;

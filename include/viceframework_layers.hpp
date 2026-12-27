@@ -124,6 +124,7 @@ constexpr Layer physicalLayer(std::uint32_t slot, std::uint32_t id = 0) noexcept
         default:
             return Layer::bottom;
         }
+    case 0x96b79275u:
     case 0x1b3e549cu:
     case 0x3f50f104u:
     case 0xb7174333u:
@@ -136,9 +137,34 @@ constexpr Layer physicalLayer(std::uint32_t slot, std::uint32_t id = 0) noexcept
     case 0xa0e3ab7fu:
     case 0x1d4c528au:
         return Layer::bottom;
+    case 0xac82ad6bu:
     case 0xe067789fu:
     case 0x1fa32872u:
         return Layer::onePiece;
+    // Wearable extras stay on their own physical slots.
+    case 0xd7c6baddu:
+    case 0x777ec6efu:
+    case 0x7b420f92u:
+    case 0xd49a5421u:
+    case 0xaa762282u:
+    case 0x9925c067u:
+    case 0x119f1244u:
+    case 0x7505ef42u:
+    case 0xbf718b3au:
+    case 0x284f1925u:
+    case 0x7939aa29u:
+    case 0x1b2ae76cu:
+    case 0xcc2298f7u:
+    case 0xe42fa6f7u:
+    case 0x7fe84e9eu:
+    case 0x192e2c0bu:
+    case 0xbcc9a791u:
+    case 0x45a97776u:
+    case 0xb2adc02du:
+    case 0xeabe0032u:
+    case 0xf8bb65beu:
+    case 0xb8f8d0aeu:
+        return Layer::accessory;
     default:
         return Layer::automatic;
     }

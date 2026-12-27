@@ -78,6 +78,13 @@ globalThis.VicePack = (() => {
   }
   // An outfit is an editor-only set of alternatives. Never persist one
   // person's test choices in the products another player will install.
+  function accessoryRack(item){
+    // Known shoe templates are alternatives even when one uses the boot
+    // slot. Custom templates have no reliable family until registration.
+    const shoe=id=>['44C0C9B2','5356C6B2','2837B2DA','01732501','161FE7D1'].includes(id);
+    return shoe(item.template.toUpperCase())||shoe(item.shop.anchor.toUpperCase())?
+      'footwear':item.template.toUpperCase();
+  }
   function tryLayer(selected,x){
     const target=placement(x);
     if(target.error||!target.actual)return selected;
@@ -86,9 +93,7 @@ globalThis.VicePack = (() => {
       if(other.actor!==x.actor)return false;
       const role=placement(other).actual;
       if(role===target.actual){
-        // Accessories can have different physical slots. Only a matching
-        // template is evidence of a shared one in an offline pack.
-        return role!=='accessory'||x.template.toUpperCase()===other.template.toUpperCase();
+        return role!=='accessory'||accessoryRack(x)===accessoryRack(other);
       }
       const separate=key=>key==='top'||key==='bottom';
       return (target.actual==='one_piece'&&separate(role))||(role==='one_piece'&&separate(target.actual));

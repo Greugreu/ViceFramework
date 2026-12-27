@@ -25,7 +25,7 @@ Open **Outfit** beside **Pack files**. Click pieces to add them. Click a checked
 
 - Each actor has a separate preview. Choose an item for that actor in the item list to see it.
 - Selecting another finish for the same layer replaces the first. A one-piece takes the place of a top and bottom together. A jacket can stay over it.
-- Accessories can use separate slots. Studio treats two accessories on the same template as alternatives. The game checks other slot and fit restrictions.
+- You can keep a hat on when you change shoes. Studio treats the built-in footwear templates as alternatives, so choosing boots takes off the sandals. Other accessories replace each other when they share a template. The game checks additional slot and fit restrictions.
 - **Clear** resets the preview for this character. Preview choices never change the exported items or set a player's outfit.
 
 A custom template that Studio cannot classify needs an explicit layer to participate in the preview. Use **Automatic** if you prefer the runtime to decide. You can still build that pack.
@@ -49,8 +49,8 @@ For custom outfits, export the pieces separately and leave any optional straps o
 Use [the C header](../include/viceframework_wardrobe.h) with one loaded adapter. Resolve both exports from the same module. Keep it loaded while calling them. The API deals only in values.
 
 1. Call `vf_layer_lookup_v1` with the product ID. A successful response identifies its actor, template, anchor, physical slot and layer. A zero cut means the geometry is unknown. Use a host’s own verified catalog for stock garments.
-2. Submit only clothing rows from the current and proposed outfits to `vf_layer_plan_v1`. Set `eligible` only for pieces that can be carried from the previous outfit. Include the precise bundled item on the outer row when known. Group zero means the host must verify groups later.
-3. For an ordinary change use `VF_LAYER_COMPOSE` and selected ID zero. For a confirmed removal send `VF_LAYER_REMOVE` and the checked product ID. A missing snapshot, an empty outfit and an unchanged outfit are distinct states.
+2. Submit only clothing rows from the current and proposed outfits to `vf_layer_plan_v1`. Set `eligible` only for pieces that can be carried from the previous outfit. Give shoes and boots the same nonzero family if they share a wardrobe category. Keep socks in their own family. Include the precise bundled item on the outer row when known. Group zero means the host must verify groups later.
+3. For an ordinary change use `VF_LAYER_COMPOSE` and selected ID zero. For a confirmed removal send `VF_LAYER_REMOVE` and the checked product ID. For an accessory, an edit with side zero drops the checked item or its suggested replacement in the same slot or family. Check both the slot and the item ID. A missing snapshot, an empty outfit and an unchanged outfit are distinct states.
 4. On `VF_LAYER_REJECT`, discard the entire plan. On `VF_LAYER_KEEP`, retain the incoming set. On `VF_LAYER_CHANGE`, verify the actor, snapshot, ownership, fits and conflicts again. Apply the whole set to the temporary request or roll it back. Keep saved outfits, body data and unrelated slots outside the transaction.
 
 The ABI accepts at most 32 clothing rows per snapshot and returns up to seven edits. Calls do not equip anything directly. Run the tests in [the test guide](testing.md) before integrating a new host.

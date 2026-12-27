@@ -58,6 +58,14 @@ bool valid(Set s) {
 bool contains(Set s, const Row& r) {
     return std::any_of(s.begin(), s.end(), [&](const Row& x) { return same(x, r); });
 }
+// Changing footwear can legitimately switch a retained trouser cuff to
+// another native fit. The host still validates that fit before applying.
+bool retained(Set rows, const Row& r) {
+    return std::any_of(rows.begin(), rows.end(), [&](const Row& x) {
+        return x.item == r.item && x.slot == r.slot && x.layer == r.layer && x.family == r.family &&
+               x.bundled == r.bundled && (x.fit != r.fit || x.group == r.group);
+    });
+}
 const Row* inner(Set s, Id side) {
     for (const auto& r : s)
         if (under(r) == side) return &r;
@@ -99,19 +107,22 @@ struct Builder {
         const auto affected = [&](const Row& r) {
             return (sideOf(r) & scope) || r.slot == it->slot || (r.family && r.family == it->family);
         };
-        // Native Remove can reissue a previous outfit, even adding a
-        // different shirt while the player is taking off shorts. Discard
-        // those extra clothing rows on a confirmed click. The carry loop
-        // below still rejects losses of unrelated pieces. Never admit a
-        // changed accessory or create a history-based replacement.
+        // A shoe or other accessory may be replaced by an older one in
+        // the same rack. Side zero is reserved for that rack. Require
+        // evidence of the rack before discarding accompanying default
+        // clothes, and never extend that permission to another accessory.
+        const bool repeat = !scope && std::any_of(incoming.begin(), incoming.end(),
+                                                  [&](const Row& r) { return !sideOf(r) && affected(r); });
         for (const auto& r : incoming) {
-            if (r.item != selected && contains(from, r)) continue;
+            if (r.item != selected && retained(from, r)) continue;
             const Id side = sideOf(r);
-            if (r.item != selected && !(scope && side)) return false;
-            if (!edit(side ? side : scope, &r, nullptr)) return false;
+            if (r.item == selected && (r.slot != it->slot || r.family != it->family || r.layer != it->layer))
+                return false;
+            if (side ? (!scope && !repeat) : (scope || !affected(r))) return false;
+            if (!edit(side, &r, nullptr)) return false;
         }
         for (const auto& r : from) {
-            if (r.item == selected || contains(incoming, r)) continue;
+            if (r.item == selected || retained(incoming, r)) continue;
             if (!scope || !sideOf(r) || !affected(r) || !edit(scope, nullptr, &r)) return false;
         }
         return true;

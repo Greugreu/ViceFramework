@@ -208,6 +208,69 @@ void replayOutfits() {
     } while (std::next_permutation(wear.begin(), wear.end()));
     CHECK(runs == 576);
 }
+void independentAccessories() {
+    constexpr auto heels = piece(0x8fc8b43fu, Layer::accessory, 7, 0xd7c6baddu);
+    constexpr auto shoes = [] {
+        auto r = piece(0x509d9c53u, Layer::accessory, 7, 0xd7c6baddu);
+        r.fit = 0x1e2f0834;
+        return r;
+    }();
+    constexpr auto boots = piece(0x19, Layer::accessory, 7, 0x777ec6efu);
+    constexpr auto socks = piece(0x1a, Layer::accessory, 8, 0x7b420f92u);
+    for (auto fallback : {heels, shoes, boots}) {
+        auto p = run(request({heels, socks, ring, top}, {socks, ring, top, fallback}, heels.item));
+        CHECK(p.count == 1 && !p.edits[0].side && p.edits[0].remove_item == fallback.item);
+        CHECK(p.edits[0].remove_fit == fallback.fit && p.edits[0].slot == fallback.slot &&
+              !p.edits[0].add_item);
+        p = run(request({heels, ring}, {fallback, ring, shorts, top}, heels.item));
+        CHECK(p.count == 3 && !p.edits[0].side && p.edits[1].side == 2 && p.edits[2].side == 1);
+    }
+    // The game can change the fold of retained pants as the boots go off.
+    auto cuffs = shorts;
+    cuffs.fit = 0x0ca9532au;
+    run(request({shoes, shorts}, {cuffs}, shoes.item), VF_LAYER_KEEP);
+    auto off = run(request({boots, shorts}, {heels, cuffs}, boots.item));
+    CHECK(off.count == 1 && off.edits[0].remove_item == heels.item);
+    auto moved = cuffs;
+    moved.slot = 100;
+    run(request({boots, shorts}, {heels, moved}, boots.item), VF_LAYER_REJECT);
+    run(request({shoes, socks}, {socks}, shoes.item), VF_LAYER_KEEP);
+    run(request({shoes, socks}, {heels, socks}), VF_LAYER_KEEP);
+    run(request({shoes, socks}, {heels}, shoes.item), VF_LAYER_REJECT);
+    run(request({shoes}, {heels, ring}, shoes.item), VF_LAYER_REJECT);
+    run(request({shoes}, {socks}, shoes.item), VF_LAYER_REJECT);
+    auto malformed = request({shoes}, {shoes}, shoes.item);
+    malformed.incoming[0].slot = boots.slot;
+    run(malformed, VF_LAYER_REJECT);
+    // Exhaust every removal order. Each request includes the previous
+    // footwear or the selected item as a native replacement.
+    const std::array looks = {top, bikini, shorts, bottom, shoes, ring};
+    std::array order = {0, 1, 2, 3, 4, 5};
+    unsigned sequences = 0;
+    do {
+        auto r = request({}, {});
+        r.action = VF_LAYER_REMOVE;
+        std::copy(looks.begin(), looks.end(), r.before);
+        r.before_count = Id(looks.size());
+        for (auto i : order) {
+            r.selected = looks[i].item;
+            r.incoming_count = r.before_count;
+            std::copy_n(r.before, r.before_count, r.incoming);
+            auto it = std::find_if(r.incoming, r.incoming + r.incoming_count,
+                                   [&](auto& x) { return x.item == r.selected; });
+            CHECK(it != r.incoming + r.incoming_count);
+            if (r.selected == shoes.item) *it = boots;
+            auto p = run(r);
+            CHECK(p.count == 1 && p.edits[0].remove_item == it->item && !p.edits[0].add_item);
+            r.before_count = Id(std::remove_if(r.before, r.before + r.before_count,
+                                               [&](auto& x) { return x.item == r.selected; }) -
+                                r.before);
+        }
+        CHECK(r.before_count == 0);
+        ++sequences;
+    } while (std::next_permutation(order.begin(), order.end()));
+    CHECK(sequences == 720);
+}
 void profiles() {
     for (size_t i = 0; i < layerNames.size(); ++i)
         CHECK(parseLayer(layerNames[i]) == static_cast<Layer>(i));
@@ -215,6 +278,16 @@ void profiles() {
     CHECK(physicalLayer(0x34596ce1, 0x03473c39) == Layer::underTop);
     CHECK(physicalLayer(0x34596ce1, mesh.item) == Layer::top);
     CHECK(physicalLayer(0x4e347dc1, 0x063f7dd9) == Layer::underBottom);
+    CHECK(physicalLayer(0x96b79275u) == Layer::top);
+    CHECK(physicalLayer(0xac82ad6bu) == Layer::onePiece);
+    for (auto slot : {0xd7c6baddu, 0x777ec6efu, 0x7b420f92u, 0x284f1925u, 0x7939aa29u, 0xaa762282u}) {
+        CHECK(physicalLayer(slot) == Layer::accessory);
+        CHECK(inferLayer(12, 12, slot) == Layer::accessory);
+        CHECK(compatibleLayer(Layer::accessory, 12, 12, slot));
+        CHECK(!compatibleLayer(Layer::top, 12, 12, slot));
+        CHECK(!compatibleLayer(Layer::bottom, 12, 12, slot));
+    }
+    CHECK(physicalLayer(0xff998811) == Layer::automatic);
     CHECK(!compatibleLayer(Layer::bottom, top.item, top.item));
     CHECK(!compatibleLayer(Layer::automatic, top.item, bottom.item));
     CHECK(!compatibleLayer(Layer::top, 10, 11, bottom.slot));
@@ -250,6 +323,7 @@ void profiles() {
 int main() {
     try {
         removePieces();
+        independentAccessories();
         mix();
         replayOutfits();
         profiles();
