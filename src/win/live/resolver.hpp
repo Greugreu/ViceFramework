@@ -182,6 +182,58 @@ class Permit {
 };
 using Granted = std::shared_ptr<const Permit>;
 
+// A free-roam accessory can be streaming while the local player still
+// wears the previous set. Remember just the one proven slot change. Never
+// infer it from a worker's copy or use it to insert an item into a request.
+struct AccessoryChange {
+    Actor player{};
+    std::uint64_t visit{};
+    Key slot{};
+    ItemFit removed{}, added{};
+
+    static AccessoryChange check(Actor owner, std::uint64_t epoch, const Snapshot& before, const Rows& worn,
+                                 const Snapshot& after, const Rows& next) noexcept {
+        AccessoryChange change{owner, epoch};
+        auto difference = [&](const Rows& rows, const Snapshot& other, ItemFit& item) {
+            for (const auto& r : rows) {
+                if (has(other, ItemFit{r.item, r.fit})) continue;
+                if (item.item || !r.item || !r.fit || r.layer != VF_LAYER_ACCESSORY || footwear(r) ||
+                    !r.family || accessory(r.slot, r.item) != r.family ||
+                    (change.slot && change.slot != r.slot))
+                    return false;
+                change.slot = r.slot;
+                item = {r.item, r.fit};
+            }
+            return true;
+        };
+        if (!owner || !epoch || !difference(worn, after, change.removed) ||
+            !difference(next, before, change.added) || !change.slot)
+            return {};
+        auto unique = [&](const Rows& rows, ItemFit expected) {
+            return std::count_if(rows.begin(), rows.end(), [&](auto& r) { return r.slot == change.slot; }) ==
+                   (expected.item ? 1 : 0);
+        };
+        if (!unique(worn, change.removed) || !unique(next, change.added) || !change.previous(before, after))
+            return {};
+        return change;
+    }
+    bool previous(const Snapshot& worn, Snapshot target) const noexcept {
+        return (!added.item || target.erase(added)) && (!removed.item || target.insert(removed)) &&
+               worn.equivalent(target);
+    }
+    bool matches(std::span<const WorkRow> work) const noexcept {
+        bool seen = false;
+        for (auto& row : work) {
+            if (row.slot != slot && row.item != added.item) continue;
+            if (seen || !added.item || row.slot != slot || row.item != added.item || row.fit != added.fit ||
+                row.resolved != added.fit)
+                return false;
+            seen = true;
+        }
+        return seen == bool(added.item);
+    }
+};
+
 // An editor can reissue the exact wardrobe outfit in a fresh collection.
 // The upper half of the title key is a candidate index only. Require every
 // requested item/fit, including the non-clothing rows. Outside the visit,
@@ -192,6 +244,7 @@ struct Reissue {
     std::uint64_t visit{};
     Millis at{};
     Snapshot outfit{};
+    AccessoryChange accessory{};
     bool active(Key who, std::uint64_t current, Millis now) const noexcept {
         return (actor == 1 || actor == 2) && actor == who && visit && visit == current &&
                recent(now, at, 2500);

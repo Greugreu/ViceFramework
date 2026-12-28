@@ -24,7 +24,7 @@ namespace vf {
 namespace fs = std::filesystem;
 using Id = std::uint32_t;
 using Resource = std::uint64_t;
-inline constexpr char version[] = "0.4.1";
+inline constexpr char version[] = "0.4.2";
 inline constexpr size_t maxItems = 64, maxPacks = 64, maxPerPack = 24, maxFits = 32;
 Id planLayers(const vf_wardrobe_request_v1&, vf_wardrobe_plan_v1&) noexcept;
 inline constexpr std::string_view schemaName = "wardrobe.json";

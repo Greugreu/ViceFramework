@@ -1,13 +1,13 @@
 # Compatibility and recovery
 
-This guide covers **ViceFramework 0.4.1** for single-player on Windows x64, game build `1.0.2.1`. See the [0.4.0 guide](https://github.com/Greugreu/ViceFramework/blob/v0.4.0/docs/compatibility.md) if you are staying on the previous release. Back up your save and `vise_item_preload.txt` before an upgrade.
+This guide covers **ViceFramework 0.4.2** for single-player on Windows x64, game build `1.0.2.1`. See the [0.4.0 guide](https://github.com/Greugreu/ViceFramework/blob/v0.4.0/docs/compatibility.md) if you are staying on the previous release. Back up your save and `vise_item_preload.txt` before an upgrade.
 
 ## Loader combinations
 
 | Environment | Adapter | Direct models | Materials and resident kits | Modmee links | Native providers |
 | --- | --- | --- | --- | --- | --- |
 | VODKA without VISE | `mods/ViceFramework.dll` | Yes | Yes, with compatible donors | Skipped | Skipped |
-| VODKA with VISE 1.0.0 or 1.1.0 | `plugins/ViceFramework.asi` | Yes | Yes, with compatible donors | Requires active Modmee | Requires the declared provider ASI |
+| VODKA with VISE 1.0.0, 1.1.0 or 1.2.0 | `plugins/ViceFramework.asi` | Yes | Yes, with compatible donors | Requires active Modmee | Requires the declared provider ASI |
 | No game loader | CLI and Pack Studio | File checks and ZIP export | Manifest checks | Manifest and optional CLI index checks | Manifest checks only |
 
 “Yes” indicates an implemented registration path tested with fixtures. VODKA 0.9.2 is the target native loader. The standalone build binds its own script and text callbacks on the supported image. It includes a private subset of [VISE](https://github.com/letilav0/VISE/tree/v1.0.0) services. The VISE adapter uses the host's script tick, native store, item and Game UI text services.
@@ -24,9 +24,13 @@ Look for `fit renderer=Vodka Continued 1.1.3` on the first fitting attempt. A la
 
 ### Character editor previews
 
-The wardrobe works without a character editor. With [Modmee 0.43.6](https://github.com/Modmee/modmee-character-editor/releases/tag/v0.43.6) on VISE 1.1.0, leave `dress_gate=1` enabled for the body preset in the wardrobe. Put on a compatible outfit in the home or trunk wardrobe and return to free roam. Open the character editor to preview that outfit. Use the shortcut you assigned in Modmee.
+The wardrobe works without a character editor. With [Modmee 0.43.6](https://github.com/Modmee/modmee-character-editor/releases/tag/v0.43.6) on VISE 1.1.0 or 1.2.0, leave `dress_gate=1` enabled for the body preset in the wardrobe. Put on a compatible outfit in the home or trunk wardrobe and return to free roam. Open the character editor to preview that outfit. Use the shortcut you assigned in Modmee.
 
 When an editor requests a copy, VF checks the complete item and fit list. `Wardrobe rebuilds` in the log counts copies during a wardrobe visit. `Outfit mirrors` counts copies checked against the outfit currently worn. A different item set needs its own wardrobe decision. Changes you make inside the character editor use its own clothing controls.
+
+### Free-roam item wheel
+
+Changing glasses, a mask or a hat can trigger an outfit rebuild while the previous outfit is still visible. For up to 1.5 seconds, VF can match a copy of that request against the previous outfit if only one recognized accessory slot changed. It checks the player and the whole outfit twice. Clothing changes, footwear changes and shop previews are excluded. The `Outfit accessories` log entry counts eligible requests and copies that needed this check.
 
 ### VISE startup and updates
 

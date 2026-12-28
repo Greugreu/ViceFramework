@@ -16,6 +16,7 @@ struct Service {
     std::atomic<U> previews{}, confirmations{}, resolved{}, refused{};
     std::atomic<U> reissued{}, differentOutfit{}, differentFit{};
     std::atomic<U> mirrored{}, notWorn{};
+    std::atomic<U> accessoryRequests{}, accessoryCopies{};
     std::mutex guard;
     History history;
     Click clicked;
@@ -81,6 +82,8 @@ struct Service {
             const auto mirrors = mirrored.exchange(0), stale = notWorn.exchange(0);
             if (mirrors || stale)
                 host.msg("Outfit mirrors matched=%u not_worn=%u", mirrors, stale);
+            const auto changes = accessoryRequests.exchange(0), carried = accessoryCopies.exchange(0);
+            if (changes || carried) host.msg("Outfit accessories requests=%u copies=%u", changes, carried);
         }
     }
     void cleanup(const Bridge& host, Q now) noexcept {
@@ -157,10 +160,12 @@ struct Service {
             if (proof) ++differentFit;
             return {};
         }
+        auto wearing = Local::Worn::different;
         if (proof && outside) {
             // The editor can open long after leaving the wardrobe. A
             // cached key never proves that the player still wears the set.
-            if (!base || !Local::get(base).wearing(*proof)) {
+            if (base) wearing = Local::get(base).wearing(*proof, rows, visit, now);
+            if (wearing == Local::Worn::different) {
                 ++notWorn;
                 return {};
             }
@@ -173,6 +178,7 @@ struct Service {
         if (key != peek<Q>(ctx + 0x100) || count != peek<U>(ctx + 0x114) || data != pointer(ctx + 0x118) ||
             !load(ctx + 0x10c, mode) || mode)
             return {};
+        if (wearing == Local::Worn::switchingAccessory) ++accessoryCopies;
         if (proof) {
             if (outside)
                 ++mirrored;
@@ -189,6 +195,16 @@ struct Service {
         std::shared_ptr<Reissue> proof;
         Proposal decision;
         U actor{};
+        void trackAccessory(const Local& player, Q visit) {
+            if (!proof || decision.route != Route::hydrate || !decision.edits.empty() || !actor ||
+                actor != player.actor || !player.current())
+                return;
+            Snapshot before;
+            Rows worn;
+            if (player.capture(before, worn))
+                proof->accessory =
+                    AccessoryChange::check(player.player, visit, before, worn, proof->outfit, decision.rows);
+        }
     };
     void accepted(Pending&& state) {
         if (!state.decision.edits.empty()) {
@@ -204,6 +220,7 @@ struct Service {
         if (state.permit) {
             const Q key = state.target.key();
             if (key) {
+                if (state.proof && state.proof->accessory.player) ++accessoryRequests;
                 pending.put(key, std::move(state.permit), std::move(state.proof));
                 hasRules = true;
             }
@@ -298,6 +315,7 @@ struct Service {
         const auto now = GetTickCount64();
         auto player = Local::get(base);
         const auto view = screen.get(now);
+        const auto visit = epoch.load();
         if (view.open) ++observedRequests;
         auto ctx = decode(base, sp, tls, player.actor, view);
         if (!ctx) {
@@ -324,6 +342,8 @@ struct Service {
             },
             [&](Snapshot& snapshot, Rows& rows) { return player.capture(snapshot, rows); },
             [&](auto& part) { return player.owns(part); });
+        if (acceptedPlan && !view.open && !view.closing && !view.shop && visit == epoch.load())
+            state.trackAccessory(player, visit);
         if (!acceptedPlan && ctx->route != Route::hydrate) ++refused;
         return acceptedPlan;
     }

@@ -116,7 +116,7 @@ def runtime(build, name, source):
         "VODKA loads mods/ViceFramework.dll. Use this build without VISE.\r\n"
         "See mods/ViceFramework.log for startup and item status."
         if native
-        else "VISE loads plugins/ViceFramework.asi. Use VISE 1.0.0 or 1.1.0 with Game UI text enabled.\r\n"
+        else "VISE loads plugins/ViceFramework.asi. Use VISE 1.0.0, 1.1.0 or 1.2.0 with Game UI text enabled.\r\n"
         "See vise.log for [ViceFramework] messages. Modmee links need Modmee as well."
     )
     files[PLUGINS + "README.txt"] = (
@@ -134,6 +134,7 @@ def runtime(build, name, source):
         "Keep packs and the shared preload file in place. See the compatibility guide.\r\n"
         "Live wardrobe layering is built in. Try compatible clothes in the home or trunk wardrobe.\r\n"
         "Character editors are optional. Modmee users can leave dress_gate=1 enabled.\r\n"
+        "Changing glasses, masks or hats on the free-roam item wheel keeps compatible layers in place.\r\n"
         "Select a checked piece to remove it. Some cuts share slots or may clip in motion.\r\n"
         "To keep only pack registration, create plugins/ViceFramework/disable-wardrobe.txt and restart.\r\n"
         "The included source ZIP contains docs/compatibility.md and docs/layering.md.\r\n"

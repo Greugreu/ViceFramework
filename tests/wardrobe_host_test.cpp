@@ -307,6 +307,101 @@ void wornMirror() {
     EXPECT(svc.job(P(&job)) == grant && svc.mirrored == 2);
     svc.pending.clear();
     EXPECT(!svc.job(P(&job)));
+
+    // The free-roam wheel adds glasses to 49 items. The editor issues
+    // the complete 50-item copy while the player still wears the old set.
+    constexpr auto shades = classify(1, 0x25777ec0, standard, 0xd49a5421).row;
+    constexpr auto other = classify(1, 0x0908afb8, standard, shades.slot).row;
+    auto work = [](Row r) { return WorkRow{r.item, r.fit, r.fit, r.slot, {}}; };
+    auto request = [&](Row before, Row after, Route route = Route::hydrate) {
+        rows.back() = work(before);
+        place(P(component) + 0x160, before.item ? total : total - 1);
+        issued = rows;
+        issued.back() = work(after);
+        job.count = after.item ? total : total - 1;
+        Service::Pending pending{};
+        pending.actor = 1;
+        pending.decision.route = route;
+        pending.decision.rows = {shirt, bra};
+        if (after.item) pending.decision.rows.push_back(after);
+        pending.permit = grant;
+        pending.proof = std::make_shared<Reissue>();
+        auto evidence = pending.proof;
+        evidence->actor = 1;
+        evidence->at = GetTickCount64();
+        for (U i = 0; i < job.count; ++i)
+            EXPECT(evidence->outfit.insert({issued[i].item, issued[i].fit}));
+        std::reverse(issued.begin(), issued.begin() + job.count);
+        std::array<Q, 3> handle{key, 0, key & 0xffffffffu};
+        pending.target.address = P(handle.data());
+        pending.trackAccessory(Local::get(base), svc.epoch);
+        svc.accepted(std::move(pending));
+        return evidence;
+    };
+    auto wheel = request({}, shades);
+    EXPECT(svc.job(P(&job)) == grant && svc.accessoryCopies == 1 && svc.accessoryRequests == 1);
+    EXPECT(!svc.pending.get(copy));
+    auto local = Local::get(base);
+    auto checkAt = [&](Q now) { return local.wearing(*wheel, issued, svc.epoch, now); };
+    EXPECT(checkAt(wheel->at + 1500) == Local::Worn::switchingAccessory);
+    EXPECT(checkAt(wheel->at + 1501) == Local::Worn::different);
+    EXPECT(checkAt(wheel->at - 1) == Local::Worn::different);
+    EXPECT(issued[0].item == shades.item);
+    issued[0].slot++;
+    EXPECT(!svc.job(P(&job)));
+    issued[0].slot--;
+    issued[0].resolved++;
+    EXPECT(!svc.job(P(&job)));
+    issued[0].resolved--;
+    issued[1].item++;
+    EXPECT(!svc.job(P(&job)));
+    issued[1].item--;
+    rows[2].fit++;
+    EXPECT(!svc.job(P(&job)));
+    rows[2].fit--;
+    rows[0].item++;
+    EXPECT(!svc.job(P(&job)));
+    rows[0].item--;
+    svc.screen.inShop = true;
+    EXPECT(!svc.job(P(&job)));
+    svc.screen.inShop = false;
+    svc.leave();
+    EXPECT(!svc.job(P(&job)));
+    rows.back() = work(shades);
+    place(P(component) + 0x160, total);
+    EXPECT(checkAt(wheel->at + 90000) == Local::Worn::exact);
+    EXPECT(svc.job(P(&job)) == grant && svc.accessoryCopies == 1);
+    request(shades, other);
+    EXPECT(svc.job(P(&job)) == grant);
+    request(other, {});
+    EXPECT(svc.job(P(&job)) == grant);
+    EXPECT(svc.accessoryCopies == 3 && svc.accessoryRequests == 3);
+    request({}, shades, preview);
+    EXPECT(!svc.job(P(&job)));
+    request({}, shoes);
+    EXPECT(!svc.job(P(&job)));
+    request(bottom, {});
+    EXPECT(!svc.job(P(&job)));
+    constexpr auto crossSlot = classify(1, other.item, standard, 0xaa762282).row;
+    request(shades, crossSlot);
+    EXPECT(!svc.job(P(&job)));
+    EXPECT(svc.accessoryRequests == 3);
+
+    // Neither two accessories nor an unclassified change may accompany
+    // the slot change, even if all the bound garments still agree.
+    const Rows set{shirt, bra};
+    auto allow = [&](const Rows& next, Snapshot raw) {
+        return AccessoryChange::check(P(actor), svc.epoch, image(set), set, raw, next).player;
+    };
+    Rows withGlasses{shirt, bra, shades};
+    auto raw = image(withGlasses);
+    EXPECT(allow(withGlasses, raw) == P(actor));
+    raw.rows[5].fit++;
+    EXPECT(!allow(withGlasses, raw));
+    withGlasses.push_back(other);
+    EXPECT(!allow(withGlasses, image(withGlasses)));
+    withGlasses.back() = crossSlot;
+    EXPECT(!allow(withGlasses, image(withGlasses)));
 }
 void rebuiltOutfit(Row outside, Row inside, Q originalKey, Q secondKey, Route route, bool composed) {
     Service svc{};
