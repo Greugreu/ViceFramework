@@ -4,7 +4,7 @@ Open **Pack Studio → Layering** for the selected item. **Automatic** uses the 
 
 **Try the four-piece example.** Open [example.layers](../examples/example.layers/wardrobe.json) in Pack Studio. It contains two swim pieces, a wrap top and cutoffs, each with a separate product key. Add your own three model files per garment. The example contains no game assets.
 
-For example, to sell a cropped top and a bikini top separately, create two items with different item keys. Set the first to **Top** and choose **De’Luge Swimwear / Crop Tops**. Set the second to **Inner top** and choose **De’Luge Swimwear / Bikini Tops**. Each gets its own price, model and product ID. In a supported wardrobe with either 0.4.0 adapter, the player can change the bikini while keeping the cropped top.
+For example, to sell a cropped top and a bikini top separately, create two items with different item keys. Set the first to **Top** and choose **De’Luge Swimwear / Crop Tops**. Set the second to **Inner top** and choose **De’Luge Swimwear / Bikini Tops**. Each gets its own price, model and product ID. In a supported wardrobe with either adapter, the player can change the bikini while keeping the cropped top.
 
 | Studio choice | `layer` value | Typical use |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Explicit layers need the 0.3.0 Creator Kit and adapter or later, including an ex
 
 ## Layer clothes in the game
 
-Both 0.4.0 adapters include the in-game wardrobe controls. Install one, start the game and use clothing you own in the **home or trunk wardrobe**. The store, story outfits and inventory still follow the game’s rules. No custom pack is required.
+Both adapters include the in-game wardrobe controls. Install one, start the game and use clothing you own in the **home or trunk wardrobe**. The store, story outfits and inventory still follow the game’s rules. No custom pack is required.
 
 1. Choose a bra or bikini and a compatible top, in either order. To swap the inner piece, select another one under the same top. Try the same with bikini bottoms and shorts.
 2. Select a checked piece again and use **Remove**. VF keeps other compatible pieces and filters automatic replacements from that wardrobe visit. After removing shoes, preview or equip another garment to keep the feet bare. Choose shoes directly to put them back on.
@@ -47,7 +47,7 @@ Both 0.4.0 adapters include the in-game wardrobe controls. Install one, start th
 
 Two pieces cannot occupy one physical slot. VF leaves unknown or conflicting requests to the game. It does not change ownership, unlock items or replace the character model. For sheer tops and dresses, [torso coverage](pack-format.md) and the material’s transparency are separate settings.
 
-Character editors are optional. An editor may rebuild the wardrobe preview under a new collection ID to apply a body preset. During the same visit, VF can recognize a recent copy of the exact outfit, even if the order of the pieces changes. VF checks the complete item and fit list before carrying over the original layer rules. A changed outfit needs its own wardrobe decision.
+Character editors are optional. See the [Modmee preview instructions](compatibility.md#character-editor-previews). An editor may rebuild the wardrobe preview under a new collection ID to apply a body preset. During the same visit, VF can recognize a recent copy of the exact outfit, even if the order of the pieces changes. VF checks the complete item and fit list before carrying over the original layer rules. A changed outfit needs its own wardrobe decision.
 
 An editor opened later can also make a copy of the outfit you currently wear. Outside the wardrobe and shops, VF checks that the original outfit still matches the local character twice before applying its layer rules to the copy. Selecting new clothes inside an editor uses the editor’s own clothing controls.
 
