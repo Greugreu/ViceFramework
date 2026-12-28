@@ -76,11 +76,20 @@ struct Local {
     bool capture(Snapshot& all, Rows& clothes) const { return capture(all, &clothes); }
     // On a copy job, only read local component records. Do not query
     // inventory or invoke any catalogue or plugin code on this thread.
-    bool wearing(const Reissue& proof) const {
-        if (!actor || actor != proof.actor || (proof.owner && player != proof.owner)) return false;
+    enum class Worn { different, exact, switchingAccessory };
+    Worn wearing(const Reissue& proof, std::span<const WorkRow> work, Q visit, Millis now) const {
+        if (!actor || actor != proof.actor || (proof.owner && player != proof.owner)) return Worn::different;
         Snapshot first, again;
-        return capture(first, nullptr) && first.equivalent(proof.outfit) &&
-               capture(again, nullptr) && first.identical(again);
+        if (!capture(first, nullptr)) return Worn::different;
+        auto match = Worn::exact;
+        if (!first.equivalent(proof.outfit)) {
+            const auto& change = proof.accessory;
+            if (!player || change.player != player || change.visit != visit || !recent(now, proof.at, 1500) ||
+                !change.matches(work) || !change.previous(first, proof.outfit))
+                return Worn::different;
+            match = Worn::switchingAccessory;
+        }
+        return capture(again, nullptr) && first.identical(again) ? match : Worn::different;
     }
     static bool physical(U item, U slot) noexcept { return stockLayer(item, slot) != VF_LAYER_AUTO; }
     // An inventory entry can be marked unworn by the time the confirmation
