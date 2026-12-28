@@ -14,6 +14,8 @@ struct Service {
     std::atomic<bool> hasRules{};
     std::atomic<Q> epoch{1};
     std::atomic<U> previews{}, confirmations{}, resolved{}, refused{};
+    std::atomic<U> reissued{}, differentOutfit{}, differentFit{};
+    std::atomic<U> mirrored{}, notWorn{};
     std::mutex guard;
     History history;
     Click clicked;
@@ -71,6 +73,14 @@ struct Service {
                 host.msg("Wardrobe edits preview=%u confirmed=%u jobs=%u unchanged=%u input=%u ownership=%u "
                          "groups=%u",
                          p, c, r, f, input, ownership, rules);
+            const auto copies = reissued.exchange(0), different = differentOutfit.exchange(0),
+                       fits = differentFit.exchange(0);
+            if (copies || different || fits)
+                host.msg("Wardrobe rebuilds matched=%u different_outfit=%u different_fit=%u", copies,
+                         different, fits);
+            const auto mirrors = mirrored.exchange(0), stale = notWorn.exchange(0);
+            if (mirrors || stale)
+                host.msg("Outfit mirrors matched=%u not_worn=%u", mirrors, stale);
         }
     }
     void cleanup(const Bridge& host, Q now) noexcept {
@@ -125,16 +135,50 @@ struct Service {
     Granted job(P ctx) {
         if (!hasRules || !sensible(ctx, 0x120)) return {};
         const Q key = peek<Q>(ctx + 0x100);
-        auto grant = pending.get(key);
+        const auto now = GetTickCount64();
+        const auto view = screen.get(now);
+        const auto visit = epoch.load();
+        const bool outside = !view.open && !view.closing && !view.shop;
+        auto [grant, proof] = pending.find(key, view.shop ? 0u : view.actor, visit, now, outside);
         if (!grant) return {};
         const auto count = peek<U>(ctx + 0x114);
         const auto data = pointer(ctx + 0x118);
         B mode = 0xff;
         std::array<WorkRow, 255> work;
         if (!data || (data & 3) || count < 12 || count > work.size() || !load(ctx + 0x10c, mode) || mode ||
-            !bytes(data, work.data(), count * sizeof(WorkRow)) || !grant->matches({work.data(), count}) ||
-            key != peek<Q>(ctx + 0x100) || count != peek<U>(ctx + 0x114) || data != pointer(ctx + 0x118))
+            !bytes(data, work.data(), count * sizeof(WorkRow)))
             return {};
+        const std::span<const WorkRow> rows{work.data(), count};
+        if (proof && !proof->matches(rows)) {
+            ++differentOutfit;
+            return {};
+        }
+        if (!grant->matches(rows)) {
+            if (proof) ++differentFit;
+            return {};
+        }
+        if (proof && outside) {
+            // The editor can open long after leaving the wardrobe. A
+            // cached key never proves that the player still wears the set.
+            if (!base || !Local::get(base).wearing(*proof)) {
+                ++notWorn;
+                return {};
+            }
+            const auto latest = screen.get(GetTickCount64());
+            if (latest.open || latest.closing || latest.shop || epoch.load() != visit) return {};
+        } else if (proof && (screen.inShop ||
+                             !proof->active(screen.liveActor.load(), epoch.load(), GetTickCount64()))) {
+            return {};
+        }
+        if (key != peek<Q>(ctx + 0x100) || count != peek<U>(ctx + 0x114) || data != pointer(ctx + 0x118) ||
+            !load(ctx + 0x10c, mode) || mode)
+            return {};
+        if (proof) {
+            if (outside)
+                ++mirrored;
+            else
+                ++reissued;
+        }
         ++resolved;
         return grant;
     }
@@ -142,6 +186,7 @@ struct Service {
     struct Pending {
         Request target;
         Granted permit;
+        std::shared_ptr<Reissue> proof;
         Proposal decision;
         U actor{};
     };
@@ -159,7 +204,7 @@ struct Service {
         if (state.permit) {
             const Q key = state.target.key();
             if (key) {
-                pending.put(key, std::move(state.permit));
+                pending.put(key, std::move(state.permit), std::move(state.proof));
                 hasRules = true;
             }
         }
@@ -168,6 +213,7 @@ struct Service {
     template <class Reader, class Target, class Protect, class Capture, class Own>
     bool process(Pending& state, Actor player, Route route, Q now, Reader& query, Target& request,
                  Protect protect, Capture capture, Own own) {
+        const auto visit = epoch.load();
         Snapshot input, original;
         Rows from, incoming;
         if (!protect([&] { return request.read(input); }) || input.count < 12) {
@@ -217,7 +263,17 @@ struct Service {
             ++missedGroups;
             return false;
         }
-        if (rules->needed()) state.permit = std::move(rules);
+        if (rules->needed()) {
+            state.permit = std::move(rules);
+            if (state.actor) {
+                state.proof = std::make_shared<Reissue>();
+                state.proof->actor = state.actor;
+                if (route != Route::hydrate) state.proof->owner = player;
+                if (route == Route::preview || route == Route::confirm) state.proof->visit = visit;
+                state.proof->at = now;
+                if (decision->edits.empty()) state.proof->outfit = input;
+            }
+        }
         state.decision = std::move(*decision);
         if (state.decision.edits.empty()) return state.permit || state.decision.publish;
         Snapshot check;
@@ -231,7 +287,8 @@ struct Service {
                 return false;
         if (!enabled || paused) return false;
         return protect([&] {
-            const auto status = transact(request, input, state.decision.edits);
+            const auto status = transact(request, input, state.decision.edits,
+                                         state.proof ? &state.proof->outfit : nullptr);
             if (status == Change::incomplete) paused = true;
             return status == Change::accepted;
         });

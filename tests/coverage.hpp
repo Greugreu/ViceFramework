@@ -36,7 +36,7 @@ struct FamilyFixture {
                 for (U i = 0; i < 3; ++i) {
                     constexpr U keys[]{T::other, T::torso, 0xe0622b84};
                     nested[j][i][0] = 100 * j + i;
-                    extra[j][i] = {keys[i], 0, 1, list(nested[j][i], i == 2 ? 1 : 2)};
+                    extra[j][i] = {keys[i], 0, 1, {}, list(nested[j][i], i == 2 ? 1 : 2)};
                 }
                 put(&p, T::secondary, list(extra[j], 3));
             }
@@ -63,8 +63,12 @@ struct FamilyFixture {
                 if (!alt.count) continue;
                 auto dest = duplicate(alt, sizeof(T::Alternate));
                 auto* rows = reinterpret_cast<T::Alternate*>(dest.list);
-                for (W i = 0; i < dest.count; ++i)
+                for (W i = 0; i < dest.count; ++i) {
                     rows[i].children = duplicate(rows[i].children, sizeof(U));
+                    // Copying a live fit writes only the first byte at +8.
+                    // The padding can differ across rows and boots.
+                    memset(rows[i].reserved, i == 0 ? 0xff : 0x36, sizeof rows[i].reserved);
+                }
                 put(&p, T::secondary, dest);
             }
             if (corrupt) corrupt(index);
@@ -114,6 +118,7 @@ inline void exercise() {
                         auto row = reinterpret_cast<const T::Alternate*>(span.list);
                         CHECK(span.count == 3 && row != f.extra[j]);
                         for (U i = 0; i < 3; ++i) {
+                            CHECK(row[i].enabled == 1 && row[i].reserved[0] != f.extra[j][i].reserved[0]);
                             CHECK(row[i].children.list != P(f.nested[j][i]));
                             CHECK(peek<U>(row[i].children.list) == 100 * j + i);
                         }
@@ -198,7 +203,7 @@ inline void exercise() {
             put(&s.states[4][1], T::primary, Span{});
             break;
         case 3:
-            f.extra[1][2].flags = 0;
+            f.extra[1][2].enabled = 0;
             break;
         case 4:
             f.extra[1][0].children.count = 1;
@@ -267,7 +272,7 @@ inline void exercise() {
                         ++zones[1].bits[0];
                         break;
                     case 16:
-                        ++alt[0].flags;
+                        ++alt[0].enabled;
                         break;
                     case 17:
                         alt[2].children = f.extra[1][2].children;

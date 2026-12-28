@@ -174,26 +174,25 @@ struct Visit {
 constexpr bool footwear(const Row& r) noexcept {
     return r.layer == VF_LAYER_ACCESSORY && r.family == 0xce9d7306u;
 }
-// A dress preview can rebuild the entire outfit from a previous snapshot,
-// including different shoes from the pair just removed. Only suppress a
-// footwear suggestion when the player cleared that rack, it remains empty,
-// and the sole new garment is a one-piece. A footwear preview over an
-// already worn dress and a deliberate multi-item outfit are independent.
+// The wardrobe can rebuild an outfit with a different pair of shoes while
+// changing a single garment. Suppress that suggestion only for the player
+// who just cleared the footwear rack. A footwear choice by itself, a new
+// accessory or a multi-garment outfit must still pass through.
 inline std::optional<Edit> shoeSuggestion(const Rows& from, const Rows& to) {
     if (any(from, footwear)) return {};
-    bool addedDress = false;
+    bool addedGarment = false;
     std::optional<Edit> candidate;
     for (const auto& r : to) {
         if (r.item == bottomDefault || any(from, [&](auto& old) { return identity(r) == identity(old); }))
             continue;
         if (footwear(r) && !candidate)
             candidate = omit(r);
-        else if (r.layer == VF_LAYER_ONE_PIECE && !addedDress)
-            addedDress = true;
+        else if (sides(r) && !addedGarment)
+            addedGarment = true;
         else
             return {};
     }
-    return addedDress ? candidate : std::nullopt;
+    return addedGarment ? candidate : std::nullopt;
 }
 
 struct Proposal {
@@ -283,7 +282,8 @@ inline std::optional<Proposal> plan(const History& history, Actor player, Route 
         out.edits.push_back(e);
     }
     if (selected && any(out.rows, [&](auto& r) { return r.item == selected; })) return {};
-    if (!selected && route == Route::preview && history.shoesCleared == player) {
+    if (!selected && (route == Route::preview || route == Route::confirm) &&
+        history.shoesCleared == player) {
         if (auto offered = shoeSuggestion(from, out.rows)) {
             if (out.edits.size() >= VF_LAYER_EDITS || !apply(out.rows, from, *offered)) return {};
             out.edits.push_back(*offered);

@@ -89,7 +89,7 @@ def creator(build, source):
         "Choose a clothing layer or leave Automatic selected. See docs/layering.md.\r\n"
         "Open examples/example.layers/wardrobe.json, then choose Outfit to try four pieces.\r\n"
         "Host developers can use include/viceframework_fit.hpp for selection-time fitting.\r\n"
-        "Preview choices stay in Studio. Both 0.4.0 adapters include live wardrobe layering.\r\n"
+        "Preview choices stay in Studio. Both adapters include live wardrobe layering.\r\n"
         "For compatible sheer models or restyles, choose Preserve torso before exporting.\r\n"
         "Use Build ZIP to check the files, then Download ZIP for an installable pack.\r\n"
         "Use Export JSON to save the manifest on its own.\r\n"
@@ -116,7 +116,7 @@ def runtime(build, name, source):
         "VODKA loads mods/ViceFramework.dll. Use this build without VISE.\r\n"
         "See mods/ViceFramework.log for startup and item status."
         if native
-        else "VISE loads plugins/ViceFramework.asi. Use VISE 1.0.0 with Game UI text enabled.\r\n"
+        else "VISE loads plugins/ViceFramework.asi. Use VISE 1.0.0 or 1.1.0 with Game UI text enabled.\r\n"
         "See vise.log for [ViceFramework] messages. Modmee links need Modmee as well."
     )
     files[PLUGINS + "README.txt"] = (
@@ -128,11 +128,12 @@ def runtime(build, name, source):
         "Use only one adapter. Extract the ZIP at the VODKA root with the game closed.\r\n"
         "Pack layout: plugins/ViceFramework/packs/creator.collection/wardrobe.json\r\n"
         "No packs are installed by this ZIP. Use trusted, game-ready packs only.\r\n"
-        "This preview was tested with synthetic data. Back up your save and\r\n"
+        "For testing details, see docs/testing.md in the source ZIP. Back up your save and\r\n"
         "vise_item_preload.txt before testing. Do not remove packs while equipped.\r\n"
         "Before a switch, close the game and move the old adapter outside its loader folder.\r\n"
         "Keep packs and the shared preload file in place. See the compatibility guide.\r\n"
         "Live wardrobe layering is built in. Try compatible clothes in the home or trunk wardrobe.\r\n"
+        "Character editors are optional. Modmee users can leave dress_gate=1 enabled.\r\n"
         "Select a checked piece to remove it. Some cuts share slots or may clip in motion.\r\n"
         "To keep only pack registration, create plugins/ViceFramework/disable-wardrobe.txt and restart.\r\n"
         "The included source ZIP contains docs/compatibility.md and docs/layering.md.\r\n"
