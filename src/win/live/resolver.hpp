@@ -191,8 +191,8 @@ struct AccessoryChange {
     Key slot{};
     ItemFit removed{}, added{};
 
-    static AccessoryChange check(Actor owner, std::uint64_t epoch, const Snapshot& before,
-                                 const Rows& worn, const Snapshot& after, const Rows& next) noexcept {
+    static AccessoryChange check(Actor owner, std::uint64_t epoch, const Snapshot& before, const Rows& worn,
+                                 const Snapshot& after, const Rows& next) noexcept {
         AccessoryChange change{owner, epoch};
         auto difference = [&](const Rows& rows, const Snapshot& other, ItemFit& item) {
             for (const auto& r : rows) {
@@ -213,8 +213,7 @@ struct AccessoryChange {
             return std::count_if(rows.begin(), rows.end(), [&](auto& r) { return r.slot == change.slot; }) ==
                    (expected.item ? 1 : 0);
         };
-        if (!unique(worn, change.removed) || !unique(next, change.added) ||
-            !change.previous(before, after))
+        if (!unique(worn, change.removed) || !unique(next, change.added) || !change.previous(before, after))
             return {};
         return change;
     }
@@ -226,8 +225,8 @@ struct AccessoryChange {
         bool seen = false;
         for (auto& row : work) {
             if (row.slot != slot && row.item != added.item) continue;
-            if (seen || !added.item || row.slot != slot || row.item != added.item ||
-                row.fit != added.fit || row.resolved != added.fit)
+            if (seen || !added.item || row.slot != slot || row.item != added.item || row.fit != added.fit ||
+                row.resolved != added.fit)
                 return false;
             seen = true;
         }
