@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.1 · 28 December 2026
+
+**Layered outfits now carry through to Modmee’s character preview.** Put on a compatible outfit in the home or trunk wardrobe, then open the editor. The preview keeps the layers you wore in free roam. Modmee remains optional.
+
+### Fixes
+
+- **Wardrobe previews.** Applying a body preset could drop a top or bikini bottom when an editor rebuilt the same outfit. VF now checks the complete item and fit list before carrying the layer rules over to the copy. Modmee users can keep `dress_gate=1`.
+- **Character editor.** Opening Modmee after leaving the wardrobe could show only the bikini under a layered top. VF now verifies the copy against the outfit currently worn. Selecting new clothes inside Modmee still uses its own controls.
+- **Footwear.** After you remove shoes, previewing or confirming a single garment in the same visit no longer brings back a suggested pair. You can still select footwear directly.
+- **Automatic fitting.** Added support for the standard Windows x64 build of Vodka Continued 1.1.3. The fitter still recognizes VODKA 0.9.2 and Continued 1.1.1.
+- **Creator packs.** Fixed an alternate-fit check that could reject a valid `preserve_torso` garment and keep it off the rack. VF still checks that each garment has independent coverage records.
+
+### Updating
+
+Close the game and launcher. Back up your save and `vise_item_preload.txt`, then extract **one** adapter into the VODKA root. Keep existing packs, item keys and preload entries. Packs made for 0.4.0 need no re-export. [Compatibility and test results](https://github.com/Greugreu/ViceFramework/blob/v0.4.1/docs/testing.md)
+
 ## 0.4.0 · 27 December 2026
 
 **Live wardrobe layering is now built into both adapters.** Install either the VISE or Standalone ZIP to mix supported garments in the home or trunk wardrobe. No extra wardrobe plugin, Creator Kit or clothing pack is required.

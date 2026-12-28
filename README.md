@@ -6,26 +6,26 @@
 
 Your mesh defines the garment's shape. Export it as a rigged, game-compatible model and describe it in `wardrobe.json`. ViceFramework registers the model under its own name, assigns a stable product ID and adds a separate shop listing, price and wardrobe entry. The stock clothing stays available. A pack can contain one original design, several different shapes or optional finishes that share a mesh.
 
-**0.4.0 technical preview** · [Changelog](CHANGELOG.md) · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
+**0.4.1 technical preview** · [Changelog](CHANGELOG.md) · [MPL 2.0](LICENSE) · Windows x64 · game build `1.0.2.1` · single-player
 
-**New in 0.4.0** · [Layer clothing in the game](docs/layering.md) with either adapter, even without a custom pack. Change a compatible underlayer while keeping the outer garment, or remove individual worn pieces. Pack Studio also has an optional [torso coverage setting](docs/pack-format.md) for sheer garments.
+**New in 0.4.1** · Keep your [layered outfit](docs/layering.md) when you open Modmee’s character editor. Shoes you remove stay off when you preview a garment, and automatic fitting now recognizes Vodka Continued 1.1.3. You can use the wardrobe without a character editor or a custom pack.
 
-### [Download ViceFramework 0.4.0](https://github.com/Greugreu/ViceFramework/releases/tag/v0.4.0)
+### [Download ViceFramework 0.4.1](https://github.com/Greugreu/ViceFramework/releases/tag/v0.4.1)
 
-- **[Creator Kit](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.0/ViceFramework-0.4.0-CreatorKit-win64.zip)** — Check exported models and build an installable ZIP in Pack Studio. [Start with an original garment](docs/pack-format.md#your-first-original-garment).
-- **[VISE adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.0/ViceFramework-0.4.0-VISE-win64.zip)** — Use with VISE 1.0.0. Also listed on [VISE Mods](https://vise.website/mod/viceframework-vise).
-- **[Standalone adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.0/ViceFramework-0.4.0-Standalone-win64.zip)** — Use with VODKA when VISE is absent.
+- **[Creator Kit](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.1/ViceFramework-0.4.1-CreatorKit-win64.zip)** — Check exported models and build an installable ZIP in Pack Studio. [Start with an original garment](docs/pack-format.md#your-first-original-garment).
+- **[VISE adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.1/ViceFramework-0.4.1-VISE-win64.zip)** — Use with VISE 1.0.0 or 1.1.0. Also listed on [VISE Mods](https://vise.website/mod/viceframework-vise).
+- **[Standalone adapter](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.1/ViceFramework-0.4.1-Standalone-win64.zip)** — Use with VODKA when VISE is absent.
 
-Install one adapter. Keep your v1 packs, item keys and preload file when updating. Each ZIP includes the matching source and changelog. [SHA-256 checksums](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.0/SHA256SUMS.txt) · [Build from source](#build-the-zips)
+Install one adapter. Keep your v1 packs, item keys and preload file when updating. Each ZIP includes the matching source and changelog. [SHA-256 checksums](https://github.com/Greugreu/ViceFramework/releases/download/v0.4.1/SHA256SUMS.txt) · [Build from source](#build-the-zips)
 
-We verified a [native provider](docs/pack-format.md#native-provider) garment in game on VISE 1.0.0, from shop preview through purchase and cold startup. Direct imports of original models have [fixture coverage](docs/testing.md). Test your own export on a copy of your save to check rigging, fit and persistence.
+We checked wardrobe layering and Modmee’s character preview on VISE 1.1.0. We also verified a [native provider](docs/pack-format.md#native-provider) garment in game on VISE 1.0.0, from shop preview through purchase and cold startup. Direct imports of original models have [fixture coverage](docs/testing.md). Test your own export on a copy of your save to check rigging, fit and persistence.
 
 ## Pick one adapter
 
 | Your setup | Install under the VODKA root | What you can use |
 | --- | --- | --- |
 | VODKA without VISE | `mods/ViceFramework.dll` | Original ZDD models, material variants and resident kits |
-| VODKA with VISE 1.0.0 | `plugins/ViceFramework.asi` | The same packs, plus active Modmee entries and kits from cooperating VISE plugins |
+| VODKA with VISE 1.0.0 or 1.1.0 | `plugins/ViceFramework.asi` | The same packs, plus active Modmee entries and kits from cooperating VISE plugins |
 
 **Standalone needs neither a VISE installation nor Modmee.** It compiles selected MIT-licensed VISE services into the DLL. Both adapters share the same pack folder, product IDs and preload file. A process-wide guard blocks a second registration owner.
 
@@ -56,7 +56,7 @@ plugins/
                 └── vf_atelier_tidal_wrap+lo.zdd
 ```
 
-With VISE 1.0.0, a mod author can also supply packs inside an active package at `packages/<id>/ViceFramework/packs/<namespace>/wardrobe.json`. Install each namespace in one location only. An empty installation adds no items. The examples are authoring templates. See [compatibility, removal and troubleshooting](docs/compatibility.md).
+With the VISE adapter, a mod author can also supply packs inside an active package at `packages/<id>/ViceFramework/packs/<namespace>/wardrobe.json`. Install each namespace in one location only. An empty installation adds no items. The examples are authoring templates. See [compatibility, removal and troubleshooting](docs/compatibility.md).
 
 **Already have a VISE clothing plugin?** A [native provider](docs/pack-format.md#native-provider) keeps its existing kit ID and renderer. VF handles the shop listing, labels, price, wardrobe placement and preload mapping. Install the trusted provider separately. Pack manifests cannot load plugin code.
 
