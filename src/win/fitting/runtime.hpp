@@ -469,6 +469,7 @@ struct Runtime {
         }
         // Keep the two controllers independent. The upper controller owns
         // position changes to a one-piece. The lower one only tucks its lining.
+        const bool identifying = !renderer.tried;
         for (auto* c : {&upper, &lower}) {
             try {
                 c->update(h, now, renderer, roster);
@@ -478,6 +479,8 @@ struct Runtime {
                 if (h.api) h.msg("fit suspended after allocation failure");
             }
         }
+        if (identifying && renderer.profile && h.api)
+            h.msg("fit renderer=%s", renderer.profile->name);
     }
 };
 // The adapter owns one script thread. No worker can publish a delayed fit

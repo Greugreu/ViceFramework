@@ -42,10 +42,14 @@ Explicit layers need the 0.3.0 Creator Kit and adapter or later, including an ex
 Both 0.4.0 adapters include the in-game wardrobe controls. Install one, start the game and use clothing you own in the **home or trunk wardrobe**. The store, story outfits and inventory still follow the game’s rules. No custom pack is required.
 
 1. Choose a bra or bikini and a compatible top, in either order. To swap the inner piece, select another one under the same top. Try the same with bikini bottoms and shorts.
-2. Select a checked piece again and use **Remove**. VF keeps other compatible pieces and filters automatic replacements from that wardrobe visit. You can explicitly pick a removed item again. Check footwear separately when changing to a dress.
+2. Select a checked piece again and use **Remove**. VF keeps other compatible pieces and filters automatic replacements from that wardrobe visit. After removing shoes, preview or equip another garment to keep the feet bare. Choose shoes directly to put them back on.
 3. Wait for the selected models to load before judging the fit. Check the front and back and try walking. The fitter adjusts supported Lucia garments at selection, and restores them as the outfit changes. It can hide known sewn-in extras and tuck covered bows. Loose ends, unusual cuts and animated poses can still clip.
 
 Two pieces cannot occupy one physical slot. VF leaves unknown or conflicting requests to the game. It does not change ownership, unlock items or replace the character model. For sheer tops and dresses, [torso coverage](pack-format.md) and the material’s transparency are separate settings.
+
+Character editors are optional. An editor may rebuild the wardrobe preview under a new collection ID to apply a body preset. During the same visit, VF can recognize a recent copy of the exact outfit, even if the order of the pieces changes. VF checks the complete item and fit list before carrying over the original layer rules. A changed outfit needs its own wardrobe decision.
+
+An editor opened later can also make a copy of the outfit you currently wear. Outside the wardrobe and shops, VF checks that the original outfit still matches the local character twice before applying its layer rules to the copy. Selecting new clothes inside an editor uses the editor’s own clothing controls.
 
 For custom outfits, export the pieces separately and leave any optional straps or inserts on the piece that owns them. Check coverage in motion, in the wardrobe mirror and at different distances. A custom model can share a template with a stock garment while using a different mesh.
 
