@@ -28,6 +28,8 @@ The wardrobe works without a character editor. With [Modmee 0.43.6](https://gith
 
 When an editor requests a copy, VF checks the complete item and fit list. `Wardrobe rebuilds` in the log counts copies during a wardrobe visit. `Outfit mirrors` counts copies checked against the outfit currently worn. A different item set needs its own wardrobe decision. Changes you make inside the character editor use its own clothing controls.
 
+The free-roam item wheel can request glasses while the previous outfit is still visible. For up to 1.5 seconds, VF can match a copy of that request against the previous outfit if only one recognized accessory slot changed. It checks the player and the whole outfit twice. Clothing changes, footwear changes and shop previews are excluded. The `Outfit accessories` log entry counts eligible requests and copies that needed this check.
+
 ### VISE startup and updates
 
 Since 0.1.1, VF finds the shared pack folder and root preload file even when [VISE](https://github.com/letilav0/VISE/blob/v1.0.0/core/src/offline_plugin_manager.cpp) runs the adapter from `plugins/.vise-hot/` or `packages/<id>/plugins/`. A leftover file alone does not activate a companion.
