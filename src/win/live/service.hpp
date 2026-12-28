@@ -83,8 +83,7 @@ struct Service {
             if (mirrors || stale)
                 host.msg("Outfit mirrors matched=%u not_worn=%u", mirrors, stale);
             const auto changes = accessoryRequests.exchange(0), carried = accessoryCopies.exchange(0);
-            if (changes || carried)
-                host.msg("Outfit accessories requests=%u copies=%u", changes, carried);
+            if (changes || carried) host.msg("Outfit accessories requests=%u copies=%u", changes, carried);
         }
     }
     void cleanup(const Bridge& host, Q now) noexcept {
@@ -197,14 +196,14 @@ struct Service {
         Proposal decision;
         U actor{};
         void trackAccessory(const Local& player, Q visit) {
-            if (!proof || decision.route != Route::hydrate || !decision.edits.empty() ||
-                !actor || actor != player.actor || !player.current())
+            if (!proof || decision.route != Route::hydrate || !decision.edits.empty() || !actor ||
+                actor != player.actor || !player.current())
                 return;
             Snapshot before;
             Rows worn;
             if (player.capture(before, worn))
-                proof->accessory = AccessoryChange::check(player.player, visit, before, worn,
-                                                           proof->outfit, decision.rows);
+                proof->accessory =
+                    AccessoryChange::check(player.player, visit, before, worn, proof->outfit, decision.rows);
         }
     };
     void accepted(Pending&& state) {

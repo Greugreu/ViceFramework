@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.2 · 28 December 2026
+
+**Change glasses, masks and hats without losing a layer.** Putting on glasses from the free-roam item wheel could leave a bikini top visible and remove the shirt over it. VF now keeps the layers together when an editor rebuilds the outfit before the accessory finishes loading.
+
+### What changed
+
+- **Item wheel.** Adding, replacing or removing a single accessory can keep the existing layer rules. VF checks the full outfit and fit data. Choosing a different garment or taking one off still works independently.
+- **VISE 1.2.0.** Verified the fix in game with Vodka Continued 1.1.3 and Modmee 0.43.6. Glasses, a mask and a hat all kept the Tie Front Shrug over the Ribbon Tie Bikini Top. Modmee is optional. If you use it, you can leave `dress_gate=1` enabled.
+
+### Updating
+
+Close the game and launcher. Back up your save and `vise_item_preload.txt`, then extract **one** adapter into the VODKA root. Keep existing packs, item keys and preload entries. Packs made for 0.4.0 and 0.4.1 need no re-export. [Compatibility and test results](https://github.com/Greugreu/ViceFramework/blob/v0.4.2/docs/testing.md)
+
 ## 0.4.1 · 28 December 2026
 
 **Layered outfits now carry through to Modmee’s character preview.** Put on a compatible outfit in the home or trunk wardrobe, then open the editor. The preview keeps the layers you wore in free roam. Modmee remains optional.
